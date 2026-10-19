@@ -806,7 +806,7 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
                     mob,
                     new Vec3(
                         horiz.x,
-                        Math.max(mob.getDeltaMovement().y, speed * 0.85D),
+                        speed * 0.85D,
                         horiz.z
                     )
                 );
@@ -814,7 +814,7 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
                 if (corrected.horizontalDistanceSqr() < 0.0001D) {
                     var raisedBox = CrawlController.effectiveBoundingBox(mob).move(horiz.x, 1.05D, horiz.z);
                     if (mob.level().noBlockCollision(mob, raisedBox)) {
-                        corrected = new Vec3(0.0D, Math.max(mob.getDeltaMovement().y, speed * 0.95D), 0.0D);
+                        corrected = new Vec3(0.0D, speed * 0.95D, 0.0D);
                     } else {
                         corrected = findCornerEscapeStepUpVelocity(mob, horizontalToClimb);
                     }
@@ -826,7 +826,7 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
                 var intoWall = wallDir != null ? wallDir.scale(speed * 0.3D) : Vec3.ZERO;
                 move = new Vec3(
                     intoWall.x,
-                    Math.max(mob.getDeltaMovement().y, speed * 0.85D),
+                    speed * 0.85D,
                     intoWall.z
                 );
             }
@@ -1218,7 +1218,7 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
             }
 
             var yVel = climbBoost > 0.0D
-                ? Math.max(mob.getDeltaMovement().y, climbBoost)
+                ? climbBoost
                 : mob.getDeltaMovement().y;
 
             var safeFluidMove = MovementController.findSafeMovement(mob, movement, steerBias);
@@ -1359,7 +1359,18 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
             var horizontalDistSqr = dx * dx + dz * dz;
             var yError = waypointCenter.y - mob.getY();
 
-            return horizontalDistSqr < 1.0D && yError > -2.0D && yError < 1.5D;
+            if (yError <= -2.0D || yError >= 1.5D)
+                return false;
+
+            if (horizontalDistSqr < 0.35D * 0.35D)
+                return true;
+
+            var reach = Mth.clamp(1.6D - mob.getBbWidth(), 0.45D, 1.0D);
+            if (horizontalDistSqr >= reach * reach)
+                return false;
+
+            var next = pathIndex + 1 < path.size() ? path.get(pathIndex + 1) : null;
+            return next == null || canSweepTo(mob, next);
         }
 
         var dx = mob.getX() - waypointCenter.x;
@@ -2325,8 +2336,20 @@ public final class MoveToTargetAction<E extends Mob, G> implements Action<E, G> 
 
         return new Vec3(
             best.x,
-            Math.max(mob.getDeltaMovement().y, speed * 0.9D),
+            speed * 0.9D,
             best.z
         );
+    }
+
+    private static boolean canSweepTo(Mob mob, BlockPos next) {
+        var target = Vec3.atBottomCenterOf(next);
+        var delta = new Vec3(target.x - mob.getX(), 0.0D, target.z - mob.getZ());
+        var steps = Math.max(1, Mth.ceil(delta.length() / 0.25D));
+        var box = mob.getBoundingBox().move(0.0D, 0.05D, 0.0D);
+        for (var i = 1; i <= steps; i++) {
+            if (!mob.level().noCollision(mob, box.move(delta.scale(i / (double) steps))))
+                return false;
+        }
+        return true;
     }
 }
