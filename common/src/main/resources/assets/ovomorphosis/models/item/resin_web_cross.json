@@ -1,3 +1,6 @@
 {
-  "parent": "ovomorphosis:block/resin_web_cross_2"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ovomorphosis:block/resin_web_2"
+  }
 }
