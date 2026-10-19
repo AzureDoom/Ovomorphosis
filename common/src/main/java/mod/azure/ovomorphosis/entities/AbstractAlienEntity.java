@@ -420,6 +420,11 @@ public class AbstractAlienEntity extends PathfinderMob implements MovementCapabi
         return false;
     }
 
+    @Override
+    public boolean canBeLeashed(@NotNull Player player) {
+        return false;
+    }
+
     public float getFireToleranceNbt() {
         return entityData.get(FIRE_TOLERANCE_NBT);
     }
