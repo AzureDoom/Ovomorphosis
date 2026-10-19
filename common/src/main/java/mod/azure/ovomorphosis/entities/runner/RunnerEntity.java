@@ -65,6 +65,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
 
     public final RunnerAnimationDispatcher animationDispatcher;
 
+    @Nullable
+    private LivingEntity lastPlannedTarget;
+
+    private boolean damageReplanPending;
+
     public RunnerEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.animationDispatcher = new RunnerAnimationDispatcher(this);
@@ -134,17 +139,45 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
 
         var source = context.sourceEntity();
 
-        if (source instanceof AbstractAlienEntity) {
-            return false;
-        }
-
-        if (source instanceof Player player && (player.isCreative() || player.isSpectator())) {
+        if (isIgnoredSource(source)) {
             return false;
         }
 
         var investigatePos = source != null ? source.position() : pos;
         targetSelector.hearSound(investigatePos);
         return true;
+    }
+
+    private static boolean isIgnoredSource(@Nullable Entity source) {
+        if (source instanceof AbstractAlienEntity) {
+            return true;
+        }
+        return source instanceof Player player && (player.isCreative() || player.isSpectator());
+    }
+
+    @Override
+    public boolean hurt(@NotNull DamageSource source, float amount) {
+        var result = super.hurt(source, amount);
+
+        if (
+            !result
+                || this.level().isClientSide()
+                || !(source.getEntity() instanceof LivingEntity attacker)
+                || isIgnoredSource(attacker)
+        ) {
+            return result;
+        }
+
+        damageReplanPending = true;
+
+        var blackboard = brainRuntime.getBlackboard();
+        if (blackboard.get(CommonBlackboardKeys.TARGET) == null) {
+            targetSelector.hearSound(attacker.position());
+            blackboard.set(CommonBlackboardKeys.LAST_SEEN_POS, attacker.blockPosition());
+            this.getLookControl().setLookAt(attacker, 30.0F, 30.0F);
+        }
+
+        return super.hurt(source, amount);
     }
 
     @Override
@@ -387,14 +420,18 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
         var activeGoal = (PlannedGoal<RunnerEntity, AiGoalType>) blackboard.get(CommonBlackboardKeys.ACTIVE_GOAL);
 
         var goalType = activeGoal != null ? activeGoal.type() : AiGoalType.NONE;
-        var isPassive = goalType == AiGoalType.WANDER
-            || goalType == AiGoalType.NONE
-            || goalType == AiGoalType.EXPAND_HIVE
-            || goalType == AiGoalType.KILL_LIGHTS;
+        var isPassive = switch (goalType) {
+            case WANDER, NONE, EXPAND_HIVE, KILL_LIGHTS,
+                SEEK_DARKNESS, INVESTIGATE, AMBUSH_FROM_DARKNESS -> true;
+            default -> false;
+        };
 
+        var target = blackboard.get(CommonBlackboardKeys.TARGET);
         var huntSuppressed = GoalFailureCooldowns.getOrCreate(blackboard)
             .isSuppressed(AiGoalType.HUNT_TARGET, currentTick);
-        var reactiveReplan = isPassive && blackboard.has(CommonBlackboardKeys.TARGET) && !huntSuppressed;
+
+        var newTarget = target != null && target != lastPlannedTarget;
+        var reactiveReplan = (isPassive && newTarget && !huntSuppressed) || damageReplanPending;
 
         var preplanUrgency = EmergencyDetector.detectPreplanUrgency(this, EmergencyDetector.defaultProbes());
 
@@ -404,6 +441,8 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
         if (!reactiveReplan && !GoalExecutor.shouldReplan(blackboard, currentTick, preplanUrgency, this))
             return;
 
+        damageReplanPending = false;
+        lastPlannedTarget = target;
         cooldowns.set(CommonBlackboardKeys.GOAL_REPLAN, 20);
         var newGoal = goalPlanner.chooseGoal(this, blackboard, cooldowns);
 

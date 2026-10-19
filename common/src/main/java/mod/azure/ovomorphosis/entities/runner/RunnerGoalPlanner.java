@@ -51,6 +51,14 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
 
     private static final float EMERGENCY_SCORE_THRESHOLD = 85f;
 
+    private static final int RETALIATION_WINDOW_TICKS = 60;
+
+    private static final float RETALIATION_HUNT_BONUS = 30f;
+
+    private static final float RETALIATION_INVESTIGATE_BONUS = 40f;
+
+    private static final float RETALIATION_DARKNESS_PENALTY = 20f;
+
     @Override
     public PlannedGoal<RunnerEntity, AiGoalType> chooseGoal(
         RunnerEntity mob,
@@ -242,6 +250,20 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
                 retreatScore += 15f;
                 ambushScore += 10f;
             }
+        }
+
+        var attacker = mob.getLastHurtByMob();
+        var recentlyHurt = attacker != null
+            && attacker.isAlive()
+            && mob.tickCount - mob.getLastHurtByMobTimestamp() < RETALIATION_WINDOW_TICKS;
+
+        if (recentlyHurt && hasTarget && attacker == target) {
+            huntScore += RETALIATION_HUNT_BONUS;
+            ambushFromDarknessScore -= RETALIATION_DARKNESS_PENALTY;
+            seekDarknessScore -= RETALIATION_DARKNESS_PENALTY;
+        } else if (recentlyHurt && !hasTarget && lastSeenPos != null) {
+            investigateScore += RETALIATION_INVESTIGATE_BONUS;
+            seekDarknessScore -= RETALIATION_DARKNESS_PENALTY;
         }
 
         huntScore = Math.max(0f, huntScore);
