@@ -573,7 +573,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
                 var horiz = horizontalToClimb.normalize().scale(speed * 0.75D);
                 var corrected = removeBlockedHorizontalComponents(
                     mob,
-                    new Vec3(horiz.x, Math.max(mob.getDeltaMovement().y, speed * 0.85D), horiz.z)
+                    new Vec3(horiz.x, speed * 0.85D, horiz.z)
                 );
                 if (corrected.horizontalDistanceSqr() < 0.0001D) {
                     corrected = findCornerEscapeStepUpVelocity(mob, horizontalToClimb);
@@ -582,7 +582,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
             } else {
                 var wallDir = findNearestWallDirection(mob);
                 var intoWall = wallDir != null ? wallDir.scale(speed * 0.3D) : Vec3.ZERO;
-                move = new Vec3(intoWall.x, Math.max(mob.getDeltaMovement().y, speed * 0.85D), intoWall.z);
+                move = new Vec3(intoWall.x, speed * 0.85D, intoWall.z);
             }
 
             CrawlController.setWallCrawling(mob, true);
@@ -974,7 +974,18 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
             var dz = mob.getZ() - waypointCenter.z;
             var horizontalDistSqr = dx * dx + dz * dz;
             var yError = waypointCenter.y - mob.getY();
-            return horizontalDistSqr < 1.0D && yError > -2.0D && yError < 1.5D;
+            if (yError <= -2.0D || yError >= 1.5D)
+                return false;
+
+            if (horizontalDistSqr < 0.35D * 0.35D)
+                return true;
+
+            var reach = Mth.clamp(1.6D - mob.getBbWidth(), 0.45D, 1.0D);
+            if (horizontalDistSqr >= reach * reach)
+                return false;
+
+            var next = pathIndex + 1 < path.size() ? path.get(pathIndex + 1) : null;
+            return next == null || canSweepTo(mob, next);
         }
 
         var dx = mob.getX() - waypointCenter.x;
@@ -1195,7 +1206,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
                 best = testMove;
             }
         }
-        return new Vec3(best.x, Math.max(mob.getDeltaMovement().y, speed * 0.9D), best.z);
+        return new Vec3(best.x, speed * 0.9D, best.z);
     }
 
     private Vec3 getTunnelEntryMove(E mob, Vec3 toEntrance, Vec3 tunnelCenter) {
@@ -1234,5 +1245,17 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
         mob.yBodyRot = yaw;
         mob.yHeadRot = yaw;
         mob.getLookControl().setLookAt(mob.getX() + movement.x, mob.getEyeY() + movement.y, mob.getZ() + movement.z);
+    }
+
+    private static boolean canSweepTo(Mob mob, BlockPos next) {
+        var target = Vec3.atBottomCenterOf(next);
+        var delta = new Vec3(target.x - mob.getX(), 0.0D, target.z - mob.getZ());
+        var steps = Math.max(1, Mth.ceil(delta.length() / 0.25D));
+        var box = mob.getBoundingBox().move(0.0D, 0.05D, 0.0D);
+        for (var i = 1; i <= steps; i++) {
+            if (!mob.level().noCollision(mob, box.move(delta.scale(i / (double) steps))))
+                return false;
+        }
+        return true;
     }
 }
