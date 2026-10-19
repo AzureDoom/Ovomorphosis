@@ -156,7 +156,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
             return true;
         }
         return source instanceof Player player && (player.isCreative() || player.isSpectator());
-    }=
+    }
 
     @Override
     public boolean hurtServer(@NonNull ServerLevel level, @NotNull DamageSource source, float amount) {
