@@ -17,6 +17,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -332,10 +333,8 @@ public class AbstractAlienEntity extends PathfinderMob implements MovementCapabi
      * Moves the mob to the closest block-centered position within {@link #NUDGE_RADIUS} where its full bounding box is
      * free of collisions. Upward positions win ties so mobs don't get pushed down into caves. Does nothing if there is
      * no open space nearby; the next escape attempt will try again.
-     *
-     * @return whether the mob was moved
      */
-    private boolean nudgeToFreeSpace(ServerLevel level) {
+    private void nudgeToFreeSpace(ServerLevel level) {
         var origin = this.blockPosition();
         var dimensions = this.getDimensions(this.getPose());
         var current = this.position();
@@ -366,12 +365,11 @@ public class AbstractAlienEntity extends PathfinderMob implements MovementCapabi
         }
 
         if (best == null)
-            return false;
+            return;
 
         this.getNavigation().stop();
         this.setDeltaMovement(Vec3.ZERO);
         this.teleportTo(best.x, best.y, best.z);
-        return true;
     }
 
     @Override
