@@ -164,7 +164,7 @@ public class RunnerTree {
                 }
             }
 
-            if (goalType == AiGoalType.SEEK_DARKNESS || goalType == AiGoalType.AMBUSH_FROM_DARKNESS) {
+            if (goalType == AiGoalType.SEEK_DARKNESS && currentTarget == null) {
                 return BehaviorResult.run(wander, 11);
             }
 
@@ -182,6 +182,10 @@ public class RunnerTree {
             }
 
             if (currentTarget != null && currentTarget.isAlive()) {
+                if (runner.isEyeInFluid(FluidTags.WATER) || runner.isEyeInFluid(FluidTags.LAVA)) {
+                    return BehaviorResult.run(swim, 200);
+                }
+
                 var targetIsFireUser = Boolean.TRUE.equals(blackboard.get(CommonBlackboardKeys.TARGET_IS_FIRE_USER));
                 var fireDangerActive = FleeFireAction.isFireDangerActive(
                     blackboard,
@@ -224,7 +228,7 @@ public class RunnerTree {
                     return BehaviorResult.run(breakToTarget, 15);
                 }
 
-                if (goalType == AiGoalType.AMBUSH_TARGET) {
+                if (goalType == AiGoalType.AMBUSH_TARGET || goalType == AiGoalType.AMBUSH_FROM_DARKNESS) {
                     return BehaviorResult.run(moveToTargetAmbush, 18);
                 }
 
@@ -234,10 +238,6 @@ public class RunnerTree {
 
                 if (role == XenoRole.STALKER) {
                     return BehaviorResult.run(moveToTargetAmbush, 19);
-                }
-
-                if (runner.isEyeInFluid(FluidTags.WATER) || runner.isEyeInFluid(FluidTags.LAVA)) {
-                    return BehaviorResult.run(swim, 200);
                 }
 
                 return BehaviorResult.run(moveToTargetCombat, 20);
