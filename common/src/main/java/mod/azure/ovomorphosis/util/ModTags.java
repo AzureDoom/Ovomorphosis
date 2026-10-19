@@ -78,6 +78,11 @@ public record ModTags() {
         CommonMod.modResource("motion_trackable")
     );
 
+    public static final TagKey<EntityType<?>> SCANNER_BLACKLIST = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("scanner_blacklist")
+    );
+
     public static final TagKey<Structure> INFESTABLE_STRUCTURES = TagKey.create(
         Registries.STRUCTURE,
         CommonMod.modResource("infestable_structures")

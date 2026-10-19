@@ -34,6 +34,7 @@ import mod.azure.ovomorphosis.compat.AVPCompat;
 import mod.azure.ovomorphosis.compat.GigeresqueCompat;
 import mod.azure.ovomorphosis.infection.InfectionManager;
 import mod.azure.ovomorphosis.services.XenoServices;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public class InfectionScannerItem extends Item {
 
@@ -69,6 +70,10 @@ public class InfectionScannerItem extends Item {
 
         var target = findLookTarget(player, level);
         var targetId = Objects.requireNonNullElse(target, player).getUUID();
+
+        if (target != null && target.getType().is(ModTags.SCANNER_BLACKLIST)) {
+            return InteractionResultHolder.fail(stack);
+        }
 
         beginScan(stack, targetId, level.getGameTime());
 
