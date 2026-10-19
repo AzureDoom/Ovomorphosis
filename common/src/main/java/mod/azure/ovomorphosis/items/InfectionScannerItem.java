@@ -35,6 +35,7 @@ import java.util.function.Consumer;
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.api.scanner.InfectionScanners;
 import mod.azure.ovomorphosis.infection.InfectionManager;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public class InfectionScannerItem extends Item {
 
@@ -74,6 +75,10 @@ public class InfectionScannerItem extends Item {
 
         var target = findLookTarget(player, level);
         var targetId = Objects.requireNonNullElse(target, player).getUUID();
+
+        if (target != null && target.getType().builtInRegistryHolder().is(ModTags.SCANNER_BLACKLIST)) {
+            return InteractionResult.FAIL;
+        }
 
         beginScan(stack, targetId, level.getGameTime());
 
