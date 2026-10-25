@@ -178,7 +178,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable {
             this.getLookControl().setLookAt(attacker, 30.0F, 30.0F);
         }
 
-        return super.hurt(source, amount);
+        return result;
     }
 
     @Override
