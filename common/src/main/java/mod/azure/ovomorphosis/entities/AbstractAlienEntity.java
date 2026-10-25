@@ -4,6 +4,7 @@ import com.azure.azurecortex.api.navigation.MovementCapability;
 import com.azure.azurecortex.navigation.crawl.CrawlCapability;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.navigation.crawl.CrawlState;
+import mod.azure.azurelib.common.compat.morph.AzMorphable;
 import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -34,7 +35,7 @@ import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.MobUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
-public class AbstractAlienEntity extends PathfinderMob implements MovementCapability, CrawlCapability {
+public abstract class AbstractAlienEntity extends PathfinderMob implements MovementCapability, CrawlCapability, AzMorphable {
 
     public MoveAnalysis moveAnalysis;
 

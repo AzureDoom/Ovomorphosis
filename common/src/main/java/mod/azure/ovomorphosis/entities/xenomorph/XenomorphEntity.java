@@ -8,6 +8,7 @@ import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.common.compat.morph.AzMorphContext;
 import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -600,6 +601,19 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable {
 
         lookCooldown = 120;
         playAnimation(ClientAnimState.IDLE);
+    }
+
+    @Override
+    public void onMorphTick(AzMorphContext context) {
+        var player = context.player();
+
+        moveAnalysis.update();
+
+        this.wasTouchingWater = player.isInWater();
+
+        this.setAggressive(context.isSprinting());
+
+        updateAnimations();
     }
 
     @Override
