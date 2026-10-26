@@ -8,6 +8,7 @@ import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.compat.morph.AzMorphContext;
 import mod.azure.azurelib.hitbox.AzHitboxHolder;
 import mod.azure.azurelib.hitbox.AzHitboxSet;
 import mod.azure.azurelib.hitbox.AzHitboxes;
@@ -510,5 +511,18 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         }
 
         playAnimation(ClientAnimState.IDLE);
+    }
+
+    @Override
+    public void onMorphTick(AzMorphContext context) {
+        var player = context.player();
+
+        moveAnalysis.update();
+
+        this.wasTouchingWater = player.isInWater();
+
+        this.setAggressive(context.isSprinting());
+
+        updateAnimations();
     }
 }

@@ -2,6 +2,7 @@ package mod.azure.ovomorphosis.entities.ovomorph;
 
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.compat.morph.AzMorphContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -323,5 +324,18 @@ public class OvomorphEntity extends AbstractAlienEntity {
         }
 
         return OvomorphStructureChecks.isInTargetStructure(level, pos);
+    }
+
+    @Override
+    public void onMorphTick(AzMorphContext context) {
+        var player = context.player();
+
+        moveAnalysis.update();
+
+        this.wasTouchingWater = player.isInWater();
+
+        this.setAggressive(context.isSprinting());
+
+        updateAnimations();
     }
 }
