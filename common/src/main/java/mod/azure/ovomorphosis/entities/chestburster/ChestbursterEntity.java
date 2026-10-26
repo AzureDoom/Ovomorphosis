@@ -6,6 +6,9 @@ import com.azure.azurecortex.goap.GoalExecutor;
 import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.hitbox.AzHitboxSet;
+import mod.azure.azurelib.hitbox.AzHitboxes;
 import mod.azure.azurelib.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.ovomorphosis.CommonMod;
@@ -29,13 +33,16 @@ import mod.azure.ovomorphosis.ai.actions.chestburster.EatFoodAction;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.registry.EntityRegistry;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
 
-public class ChestbursterEntity extends AbstractAlienEntity implements Growable {
+public class ChestbursterEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
+
+    private static final AzHitboxSet HITBOXES = AlienHitboxes.chestburster();
 
     protected static final EntityDataAccessor<Float> GROWTH = SynchedEntityData.defineId(
         ChestbursterEntity.class,
@@ -71,6 +78,16 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable 
             ),
             ChestbursterTree.create(eatAction)
         );
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
+    }
+
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
     }
 
     public static AttributeSupplier.Builder createAttributes() {

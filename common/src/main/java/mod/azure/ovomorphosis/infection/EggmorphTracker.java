@@ -461,8 +461,8 @@ public final class EggmorphTracker {
 
     private void syncProgress(Entry entry) {
         float progress = entry.phase == Phase.TRAPPED
-                ? (float) entry.ticks / CommonMod.getConfig().eggmorphTotalTicks
-                : 0f;
+            ? (float) entry.ticks / CommonMod.getConfig().eggmorphTotalTicks
+            : 0f;
 
         if (entry.entity.level() instanceof ServerLevel) {
             NetworkDispatcher.send(

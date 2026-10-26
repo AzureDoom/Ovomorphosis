@@ -8,6 +8,9 @@ import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.hitbox.AzHitboxSet;
+import mod.azure.azurelib.hitbox.AzHitboxes;
 import mod.azure.azurelib.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -29,16 +32,20 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.util.FacehuggerHostileTargetSelector;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 
-public class FacehuggerEntity extends AbstractAlienEntity {
+public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHolder {
+
+    private static final AzHitboxSet HITBOXES = AlienHitboxes.facehugger();
 
     private static final EntityDataAccessor<Boolean> IS_INFERTILE = SynchedEntityData.defineId(
         FacehuggerEntity.class,
@@ -68,6 +75,16 @@ public class FacehuggerEntity extends AbstractAlienEntity {
             new TargetSensor<>(targetSelector, 2, TargetSensor.lineOfSight()),
             FacehuggerTree.create()
         );
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
+    }
+
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
     }
 
     @Override
