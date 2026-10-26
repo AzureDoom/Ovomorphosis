@@ -8,6 +8,8 @@ import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.hitbox.AzHitboxSet;
 import mod.azure.azurelib.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -50,11 +52,14 @@ import mod.azure.ovomorphosis.ai.goap.*;
 import mod.azure.ovomorphosis.ai.util.*;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
 
-public class XenomorphEntity extends AbstractAlienEntity implements Growable {
+public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
+
+    private static final AzHitboxSet HITBOXES = AlienHitboxes.drone();
 
     @Nullable
     private UUID hiveId;
@@ -116,6 +121,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable {
             new TargetSensor<>(targetSelector, 10, TargetSensor.lineOfSight()),
             XenomorphTree.create()
         );
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
     }
 
     public static AttributeSupplier.Builder createAttributes() {

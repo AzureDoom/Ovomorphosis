@@ -1,10 +1,13 @@
 package mod.azure.ovomorphosis.client.xenomorph;
 
+import mod.azure.azurelib.hitbox.AzHitboxes;
 import mod.azure.azurelib.render.entity.AzEntityRenderer;
 import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
 import mod.azure.azurelib.render.lod.AzLodConfig;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.NonNull;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.client.XenoModelRenderer;
@@ -39,5 +42,10 @@ public class XenomorphRenderer extends AzEntityRenderer<XenomorphEntity> {
                 .build(),
             context
         );
+    }
+
+    @Override
+    protected @NonNull AABB getBoundingBoxForCulling(@NonNull XenomorphEntity entity, float partialTicks) {
+        return AzHitboxes.getCullingBox(entity, super.getBoundingBoxForCulling(entity, partialTicks));
     }
 }

@@ -1,11 +1,14 @@
 package mod.azure.ovomorphosis.client.facehugger;
 
+import mod.azure.azurelib.hitbox.AzHitboxes;
 import mod.azure.azurelib.render.entity.AzEntityRenderer;
 import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
 import mod.azure.azurelib.render.entity.AzEntityRendererPipeline;
 import mod.azure.azurelib.render.lod.AzLodConfig;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.NonNull;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
@@ -45,5 +48,10 @@ public class FacehuggerRenderer extends AzEntityRenderer<FacehuggerEntity> {
                 .build(),
             context
         );
+    }
+
+    @Override
+    protected @NonNull AABB getBoundingBoxForCulling(@NonNull FacehuggerEntity entity, float partialTicks) {
+        return AzHitboxes.getCullingBox(entity, super.getBoundingBoxForCulling(entity, partialTicks));
     }
 }

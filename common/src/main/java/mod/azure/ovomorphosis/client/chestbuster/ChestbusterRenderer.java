@@ -1,9 +1,12 @@
 package mod.azure.ovomorphosis.client.chestbuster;
 
+import mod.azure.azurelib.hitbox.AzHitboxes;
 import mod.azure.azurelib.render.entity.AzEntityRenderer;
 import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.NonNull;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.client.layer.BloodLayer;
@@ -30,5 +33,10 @@ public class ChestbusterRenderer extends AzEntityRenderer<ChestbursterEntity> {
                 .build(),
             context
         );
+    }
+
+    @Override
+    protected @NonNull AABB getBoundingBoxForCulling(@NonNull ChestbursterEntity entity, float partialTicks) {
+        return AzHitboxes.getCullingBox(entity, super.getBoundingBoxForCulling(entity, partialTicks));
     }
 }
