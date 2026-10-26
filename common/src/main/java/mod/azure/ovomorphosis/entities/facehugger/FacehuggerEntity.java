@@ -8,6 +8,7 @@ import com.azure.azurecortex.goap.PlannedGoal;
 import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
+import mod.azure.azurelib.compat.morph.AzMorphContext;
 import mod.azure.azurelib.hitbox.AzHitboxHolder;
 import mod.azure.azurelib.hitbox.AzHitboxSet;
 import mod.azure.azurelib.util.MoveAnalysis;
@@ -357,5 +358,18 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         regenCooldown = 40;
         this.heal(1.0f);
+    }
+
+    @Override
+    public void onMorphTick(AzMorphContext context) {
+        var player = context.player();
+
+        moveAnalysis.update();
+
+        this.wasTouchingWater = player.isInWater();
+
+        this.setAggressive(context.isSprinting());
+
+        updateAnimations();
     }
 }
