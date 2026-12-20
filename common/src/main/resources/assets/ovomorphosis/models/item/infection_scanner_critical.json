@@ -90,6 +90,8 @@
 		},
 		{
 			"from": [6.5, 5.5, 8],
+			"shade": false,
+			"light_emission": 15,
 			"to": [9.5, 8.5, 11],
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, 5.5, 9]},
 			"faces": {

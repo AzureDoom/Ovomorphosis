@@ -12,18 +12,25 @@
         "threshold": 1,
         "model": {
           "type": "minecraft:model",
-          "model": "ovomorphosis:item/infection_scanner_symptomatic"
+          "model": "ovomorphosis:item/infection_scanner_dormant"
         }
       },
       {
         "threshold": 2,
         "model": {
           "type": "minecraft:model",
-          "model": "ovomorphosis:item/infection_scanner_critical"
+          "model": "ovomorphosis:item/infection_scanner_symptomatic"
         }
       },
       {
         "threshold": 3,
+        "model": {
+          "type": "minecraft:model",
+          "model": "ovomorphosis:item/infection_scanner_critical"
+        }
+      },
+      {
+        "threshold": 4,
         "model": {
           "type": "minecraft:model",
           "model": "ovomorphosis:item/infection_scanner_scanning"

@@ -11,8 +11,8 @@ public record ScanReading(
     public enum Severity {
 
         NOTICE(0, 1.0F, ChatFormatting.YELLOW),
-        WARNING(1, 0.7F, ChatFormatting.GOLD),
-        CRITICAL(2, 0.5F, ChatFormatting.RED);
+        WARNING(2, 0.7F, ChatFormatting.GOLD),
+        CRITICAL(3, 0.5F, ChatFormatting.RED);
 
         public final int model;
 
