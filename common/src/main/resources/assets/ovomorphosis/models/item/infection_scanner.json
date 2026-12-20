@@ -220,6 +220,12 @@
 				"custom_model_data": 2
 			},
 			"model": "ovomorphosis:item/infection_scanner_critical"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 3
+			},
+			"model": "ovomorphosis:item/infection_scanner_scanning"
 		}
 	]
 }

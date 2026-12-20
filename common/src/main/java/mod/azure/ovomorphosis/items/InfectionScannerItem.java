@@ -15,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
@@ -40,6 +41,10 @@ public class InfectionScannerItem extends Item {
 
     private static final int MODEL_CRITICAL = 2;
 
+    private static final int MODEL_SCANNING = 3;
+
+    private static final int SCAN_TICKS = 60;
+
     /** A locked-in target further away than this when the scan completes counts as lost. */
     private static final double MAX_TARGET_DISTANCE = 8.0D;
 
@@ -59,31 +64,94 @@ public class InfectionScannerItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
 
-        if (level.isClientSide()) {
-            return InteractionResultHolder.success(stack);
-        }
-
         var target = findLookTarget(player, level);
-        var targetId = Objects.requireNonNullElse(target, player).getUUID();
 
         if (target != null && target.getType().is(ModTags.SCANNER_BLACKLIST)) {
             return InteractionResultHolder.fail(stack);
         }
 
-        var tag = stack.getOrCreateTag();
-        tag.putLong("ScanStart", level.getGameTime());
-        tag.putUUID("ScanTarget", targetId);
+        if (!level.isClientSide()) {
+            var targetId = Objects.requireNonNullElse(target, player).getUUID();
+            var tag = stack.getOrCreateTag();
+            tag.putLong("ScanStart", level.getGameTime());
+            tag.putUUID("ScanTarget", targetId);
+            clearScanTime(stack);
+            setScannerModel(stack, MODEL_SCANNING);
 
-        level.playSound(
-            null,
-            player.blockPosition(),
-            SoundEvents.NOTE_BLOCK_PLING.value(),
-            SoundSource.PLAYERS,
-            CommonMod.getConfig().itemConfigs.infectionScannerSoundVolume,
-            0.7F
-        );
+            level.playSound(
+                null,
+                player.blockPosition(),
+                SoundEvents.NOTE_BLOCK_PLING.value(),
+                SoundSource.PLAYERS,
+                CommonMod.getConfig().itemConfigs.infectionScannerSoundVolume,
+                0.7F
+            );
+        }
 
-        return InteractionResultHolder.success(stack);
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
+    }
+
+    @Override
+    public @NotNull UseAnim getUseAnimation(@NotNull ItemStack stack) {
+        return UseAnim.BOW;
+    }
+
+    @Override
+    public int getUseDuration(@NotNull ItemStack stack) {
+        return SCAN_TICKS;
+    }
+
+    @Override
+    public void onUseTick(
+        @NotNull Level level,
+        @NotNull LivingEntity entity,
+        @NotNull ItemStack stack,
+        int remainingUseDuration
+    ) {
+        if (level.isClientSide() || !isScanning(stack)) {
+            return;
+        }
+
+        var elapsed = getUseDuration(stack) - remainingUseDuration;
+
+        if (elapsed > 0 && elapsed % 5 == 0) {
+            level.playSound(
+                null,
+                entity.blockPosition(),
+                SoundEvents.NOTE_BLOCK_PLING.value(),
+                SoundSource.PLAYERS,
+                CommonMod.getConfig().itemConfigs.infectionScannerSoundVolume,
+                2.0F
+            );
+        }
+    }
+
+    @Override
+    public @NotNull ItemStack finishUsingItem(
+        @NotNull ItemStack stack,
+        @NotNull Level level,
+        @NotNull LivingEntity entity
+    ) {
+        if (!level.isClientSide() && entity instanceof Player player && isScanning(stack)) {
+            finishScan(stack, player, level);
+        }
+
+        return stack;
+    }
+
+    @Override
+    public void releaseUsing(
+        @NotNull ItemStack stack,
+        @NotNull Level level,
+        @NotNull LivingEntity entity,
+        int timeLeft
+    ) {
+        if (!level.isClientSide() && isScanning(stack)) {
+            cancelScan(stack, entity, level);
+        }
+
+        super.releaseUsing(stack, level, entity, timeLeft);
     }
 
     @Override
@@ -100,41 +168,44 @@ public class InfectionScannerItem extends Item {
             return;
         }
 
-        if (entity != null)
-            tickScanProgress(stack, level, entity);
+        if (isScanning(stack) && !isActivelyScanning(stack, entity)) {
+            cancelScan(stack, entity, level);
+        }
+
         tickDecay(stack, level);
     }
 
-    /**
-     * Advances an in-progress scan: plays periodic beeps while charging, and once SCAN_DELAY_TICKS has elapsed,
-     * resolves the locked-in target and reports the result.
-     */
-    private void tickScanProgress(ItemStack stack, Level level, Entity entity) {
-        if (!isScanning(stack)) {
-            return;
+    private static boolean isActivelyScanning(ItemStack stack, Entity entity) {
+        return entity instanceof LivingEntity living
+            && living.isUsingItem()
+            && living.getUseItem() == stack;
+    }
+
+    private static void cancelScan(ItemStack stack, Entity entity, Level level) {
+        var tag = stack.getTag();
+        if (tag != null) {
+            tag.remove("ScanStart");
+            tag.remove("ScanTarget");
         }
+        setScannerModel(stack, MODEL_CLEAR);
+        clearScanTime(stack);
 
-        if (!(entity instanceof Player player)) {
-            return;
-        }
-
-        var elapsed = level.getGameTime() - stack.getOrCreateTag().getLong("ScanStart");
-
-        if (elapsed >= 60) {
-            finishScan(stack, player, level);
-            return;
-        }
-
-        if (elapsed % 5 == 0) {
-            level.playSound(
-                null,
-                player.blockPosition(),
-                SoundEvents.NOTE_BLOCK_PLING.value(),
-                SoundSource.PLAYERS,
-                CommonMod.getConfig().itemConfigs.infectionScannerSoundVolume,
-                2.0F
+        if (entity instanceof Player player) {
+            player.displayClientMessage(
+                Component.translatable("item.ovomorphosis.infection_scanner.tooltip.scan_aborted")
+                    .withStyle(ChatFormatting.YELLOW),
+                true
             );
         }
+
+        level.playSound(
+            null,
+            entity.blockPosition(),
+            SoundEvents.NOTE_BLOCK_BASS.value(),
+            SoundSource.PLAYERS,
+            CommonMod.getConfig().itemConfigs.infectionScannerSoundVolume,
+            0.8F
+        );
     }
 
     /**
@@ -208,9 +279,8 @@ public class InfectionScannerItem extends Item {
     }
 
     /**
-     * Applies one point of durability. Scans keep running from {@link #inventoryTick} even after the player switches
-     * away, so the scanner isn't necessarily in the main hand. The break event is attributed to whichever hand actually
-     * holds it, and if it's in neither hand, only the break sound is played.
+     * Applies one point of durability. The break event is attributed to whichever hand actually holds it, and if it's in
+     * neither hand, only the break sound is played.
      * <p>
      * The entity-based {@code hurtAndBreak} already skips creative players, shrinks the stack and awards the
      * item-broken stat.
