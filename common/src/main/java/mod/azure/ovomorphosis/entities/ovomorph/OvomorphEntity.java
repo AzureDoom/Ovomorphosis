@@ -10,7 +10,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -26,8 +25,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
@@ -120,19 +119,15 @@ public class OvomorphEntity extends AbstractAlienEntity {
     }
 
     @Override
-    public @NotNull SoundEvent getDeathSound() {
-        return SoundEvents.EMPTY;
+    public @Nullable SoundEvent getDeathSound() {
+        return null;
     }
 
     @Override
-    protected @NotNull SoundEvent getSwimSplashSound() {
-        return SoundEvents.EMPTY;
-    }
+    protected void playSwimSound(float volume) {}
 
     @Override
-    protected @NotNull SoundEvent getSwimSound() {
-        return SoundEvents.EMPTY;
-    }
+    protected void doWaterSplashEffect() {}
 
     @Override
     public void doPush(@NotNull Entity entity) {
@@ -343,7 +338,7 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
         moveAnalysis.update();
 
-        this.wasTouchingWater = player.isInWater();
+        this.playerInWater = player.isInWater();
 
         this.setAggressive(context.isSprinting());
 

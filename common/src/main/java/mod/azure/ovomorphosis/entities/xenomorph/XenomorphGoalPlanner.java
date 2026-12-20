@@ -830,7 +830,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         if (horizSpeed < MIN_PREDICTION_SPEED)
             return lastSeenPos;
 
-        var predictionDistance = Mth.clamp(horizSpeed * elapsed, MIN_PREDICTION_DISTANCE, MAX_PREDICTION_DISTANCE);
+        var predictionDistance = Math.clamp(horizSpeed * elapsed, MIN_PREDICTION_DISTANCE, MAX_PREDICTION_DISTANCE);
         var dirX = velocity.x / horizSpeed;
         var dirZ = velocity.z / horizSpeed;
 

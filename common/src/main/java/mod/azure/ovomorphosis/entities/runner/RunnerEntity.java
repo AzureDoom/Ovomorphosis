@@ -20,7 +20,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
@@ -261,7 +260,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     }
 
     public float getGrowthScale() {
-        return Mth.clamp(
+        return Math.clamp(
             0.5F + ((this.getGrowth() / this.getMaxGrowth()) * 0.5F),
             0.5F,
             1.0F
@@ -518,7 +517,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
         moveAnalysis.update();
 
-        this.wasTouchingWater = player.isInWater();
+        this.playerInWater = player.isInWater();
 
         this.setAggressive(context.isSprinting());
 

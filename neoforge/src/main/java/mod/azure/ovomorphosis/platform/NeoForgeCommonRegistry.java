@@ -97,7 +97,7 @@ public class NeoForgeCommonRegistry implements CommonRegistry {
         return NeoForgeMod.itemDeferredRegister.registerItem(
             registryName,
             properties -> new SpawnEggItem(
-                properties.spawnEgg(entityType.get())
+                properties.spawns(entityType.get())
             )
         );
     }

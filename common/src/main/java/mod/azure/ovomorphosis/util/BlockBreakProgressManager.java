@@ -2,7 +2,6 @@ package mod.azure.ovomorphosis.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
@@ -115,7 +114,7 @@ public class BlockBreakProgressManager {
 
     /** Maps 0..1 progress onto the vanilla crack overlay stages 0..9. */
     private static int toCrackStage(float progress) {
-        return (int) Mth.clamp(progress * 10F, 0F, 9F);
+        return (int) Math.clamp(progress * 10F, 0F, 9F);
     }
 
     /**

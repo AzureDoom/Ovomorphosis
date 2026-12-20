@@ -10,7 +10,6 @@ import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -583,7 +582,7 @@ public final class PlaceResinAction<E extends Mob, G> implements Action<E, G> {
 
         var dirX = baseX * cos - baseZ * sin;
         var dirZ = baseX * sin + baseZ * cos;
-        var dirY = Mth.clamp(baseY + (random.nextDouble() * 2.0D - 1.0D) * 0.15D, -0.6D, 0.3D);
+        var dirY = Math.clamp(baseY + (random.nextDouble() * 2.0D - 1.0D) * 0.15D, -0.6D, 0.3D);
 
         var length = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
         if (length < 1.0E-4D)
@@ -664,7 +663,7 @@ public final class PlaceResinAction<E extends Mob, G> implements Action<E, G> {
 
             var jitter = 0.35D;
             var newDirX = tunnel.dirX() + (random.nextDouble() * 2.0D - 1.0D) * jitter;
-            var newDirY = Mth.clamp(
+            var newDirY = Math.clamp(
                 tunnel.dirY() + (random.nextDouble() * 2.0D - 1.0D) * (jitter * 0.4D),
                 -0.6D,
                 0.3D
@@ -682,7 +681,7 @@ public final class PlaceResinAction<E extends Mob, G> implements Action<E, G> {
                 if (toTargetLen > RECONNECT_ARRIVAL_DISTANCE) {
                     newDirX = newDirX * (1.0D - RECONNECT_BIAS_WEIGHT)
                         + (toTargetX / toTargetLen) * RECONNECT_BIAS_WEIGHT;
-                    newDirY = Mth.clamp(
+                    newDirY = Math.clamp(
                         newDirY * (1.0D - RECONNECT_BIAS_WEIGHT) + (toTargetY / toTargetLen) * RECONNECT_BIAS_WEIGHT,
                         -0.6D,
                         0.3D

@@ -102,7 +102,7 @@ public class FabricCommonRegistry implements CommonRegistry {
         var item = new SpawnEggItem(
             new Item.Properties()
                 .setId(key)
-                .spawnEgg(entityType.get())
+                .spawns(entityType.get())
         );
 
         Registry.register(

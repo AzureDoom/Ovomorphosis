@@ -3,7 +3,14 @@ package mod.azure.ovomorphosis;
 import mod.azure.azurelib.fabric.platform.FabricAzureLibNetwork;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+
+import java.util.Objects;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
@@ -19,16 +26,32 @@ public class FabricLibClientMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        EntityRenderers.register(EntityRegistry.OVOMORPH.get(), OvomorphRenderer::new);
-        EntityRenderers.register(EntityRegistry.FACEHUGGER.get(), FacehuggerRenderer::new);
-        EntityRenderers.register(EntityRegistry.CHESTBURSTER.get(), ChestbusterRenderer::new);
-        EntityRenderers.register(EntityRegistry.XENOMORPH.get(), XenomorphRenderer::new);
-        EntityRenderers.register(EntityRegistry.RUNNER.get(), RunnerRenderer::new);
-        EntityRenderers.register(EntityRegistry.ACID.get(), AcidEntityRender::new);
+        registerRenderer(EntityRegistry.OVOMORPH.get(), OvomorphRenderer::new);
+        registerRenderer(EntityRegistry.FACEHUGGER.get(), FacehuggerRenderer::new);
+        registerRenderer(EntityRegistry.CHESTBURSTER.get(), ChestbusterRenderer::new);
+        registerRenderer(EntityRegistry.XENOMORPH.get(), XenomorphRenderer::new);
+        registerRenderer(EntityRegistry.RUNNER.get(), RunnerRenderer::new);
+        registerRenderer(EntityRegistry.ACID.get(), AcidEntityRender::new);
+
         FabricAzureLibNetwork.registerPacket(
             EggmorphProgressPacket.TYPE,
             EggmorphProgressPacket.CODEC
         );
-        ClientPlayNetworking.registerGlobalReceiver(HeadDataSyncPacket.TYPE, (packet, _) -> packet.handle());
+
+        ClientPlayNetworking.registerGlobalReceiver(
+            HeadDataSyncPacket.TYPE,
+            (packet, _) -> packet.handle()
+        );
+    }
+
+    private static <T extends Entity> void registerRenderer(
+        EntityType<? extends T> type,
+        EntityRendererProvider<T> provider
+    ) {
+        Registry.register(
+            BuiltInClientRegistries.ENTITY_RENDERER,
+            Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getKey(type)),
+            provider
+        );
     }
 }

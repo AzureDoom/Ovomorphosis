@@ -1,6 +1,6 @@
 package mod.azure.ovomorphosis;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BiomeTags;
@@ -41,28 +41,20 @@ import mod.azure.ovomorphosis.registry.ItemRegistry;
 @SuppressWarnings("unused")
 public final class NeoForgeMod {
 
-    public static DeferredRegister<EntityType<?>> entityTypeDeferredRegister = DeferredRegister.create(
-        BuiltInRegistries.ENTITY_TYPE,
-        CommonMod.MOD_ID
-    );
+    public static DeferredRegister<EntityType<?>> entityTypeDeferredRegister =
+        DeferredRegister.create(Registries.ENTITY_TYPE, CommonMod.MOD_ID);
 
-    public static DeferredRegister<Block> blockDeferredRegister = DeferredRegister.createBlocks(
-        CommonMod.MOD_ID
-    );
+    public static DeferredRegister<Block> blockDeferredRegister =
+        DeferredRegister.createBlocks(CommonMod.MOD_ID);
 
-    public static DeferredRegister<BlockEntityType<?>> blockEntityDeferredRegister = DeferredRegister.create(
-        BuiltInRegistries.BLOCK_ENTITY_TYPE,
-        CommonMod.MOD_ID
-    );
+    public static DeferredRegister<BlockEntityType<?>> blockEntityDeferredRegister =
+        DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CommonMod.MOD_ID);
 
-    public static DeferredRegister.Items itemDeferredRegister = DeferredRegister.createItems(
-        CommonMod.MOD_ID
-    );
+    public static DeferredRegister.Items itemDeferredRegister =
+        DeferredRegister.createItems(CommonMod.MOD_ID);
 
-    public static DeferredRegister<SoundEvent> soundEventDeferredRegister = DeferredRegister.create(
-        BuiltInRegistries.SOUND_EVENT,
-        CommonMod.MOD_ID
-    );
+    public static DeferredRegister<SoundEvent> soundEventDeferredRegister =
+        DeferredRegister.create(Registries.SOUND_EVENT, CommonMod.MOD_ID);
 
     public NeoForgeMod(IEventBus modEventBus) {
         CommonMod.initRegistries();

@@ -94,6 +94,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     private int suffocationTicks = 0;
 
+    protected boolean playerInWater;
+
     public AbstractAlienEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -430,5 +432,10 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     public boolean isFireHardened() {
         return getFireToleranceNbt() >= FleeFireAction.MAX_TOLERANCE;
+    }
+
+    @Override
+    public boolean isInWater() {
+        return this.playerInWater;
     }
 }

@@ -10,7 +10,6 @@ import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -169,7 +168,7 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
         memory.markVentUsed(entrance, mob.level().getGameTime());
 
         var travelDist = Math.sqrt(entrance.distSqr(exit));
-        traversalDuration = Mth.clamp(
+        traversalDuration = Math.clamp(
             (int) Math.round(travelDist / VENT_CRAWL_SPEED),
             MIN_TRAVERSAL_TICKS,
             MAX_TRAVERSAL_TICKS

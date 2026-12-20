@@ -15,7 +15,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,6 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.chestburster.EatFoodAction;
@@ -149,8 +149,8 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
     }
 
     @Override
-    public @NotNull SoundEvent getDeathSound() {
-        return SoundEvents.EMPTY;
+    public @Nullable SoundEvent getDeathSound() {
+        return null;
     }
 
     @Override
@@ -249,7 +249,7 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
 
         moveAnalysis.update();
 
-        this.wasTouchingWater = player.isInWater();
+        this.playerInWater = player.isInWater();
 
         this.setAggressive(context.isSprinting());
 

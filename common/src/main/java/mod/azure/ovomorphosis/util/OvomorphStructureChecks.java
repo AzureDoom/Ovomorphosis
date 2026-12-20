@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 public final class OvomorphStructureChecks {
 
@@ -24,7 +23,7 @@ public final class OvomorphStructureChecks {
             var start =
                 serverLevel.structureManager().getStructureAt(pos, structure);
 
-            if (start != StructureStart.INVALID_START && start.isValid()) {
+            if (start != null) {
                 return true;
             }
         }

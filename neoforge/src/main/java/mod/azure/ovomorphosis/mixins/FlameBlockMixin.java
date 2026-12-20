@@ -14,7 +14,7 @@ import mod.azure.ovomorphosis.blocks.AbstractResinBlock;
 public class FlameBlockMixin implements IBlockExtension {
 
     @Override
-    public int getFireSpreadSpeed(
+    public int getIgniteOdds(
         @NotNull BlockState state,
         @NotNull BlockGetter level,
         @NotNull BlockPos pos,
@@ -24,7 +24,7 @@ public class FlameBlockMixin implements IBlockExtension {
     }
 
     @Override
-    public int getFlammability(
+    public int getBurnOdds(
         @NotNull BlockState state,
         @NotNull BlockGetter level,
         @NotNull BlockPos pos,

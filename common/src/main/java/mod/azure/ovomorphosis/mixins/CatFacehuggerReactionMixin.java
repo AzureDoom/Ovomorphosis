@@ -43,7 +43,10 @@ public class CatFacehuggerReactionMixin {
         );
 
         if (!nearby.isEmpty()) {
-            self.playSound(SoundEvents.CAT_HISS_BABY.value(), 1.0F, self.getVoicePitch());
+            SoundEvents.BABY_CAT_SOUND_SET.hissSound()
+                .ifPresent(
+                    sound -> self.playSound(sound, 1.0F, self.getVoicePitch())
+                );
             ovomorphosis$hissCooldown = COOLDOWN_TICKS;
         }
     }

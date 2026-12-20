@@ -155,6 +155,13 @@ idea {
     }
 }
 
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += [
+            '-Xmaxerrs', '1000',
+            '-Xmaxwarns', '1000'
+    ]
+}
+
 spotless {
     java {
         eclipse().configFile("$rootDir/eclipse-formatter.xml")

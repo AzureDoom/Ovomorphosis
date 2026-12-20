@@ -3,7 +3,7 @@ package mod.azure.ovomorphosis.registry;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 import java.util.function.Function;
@@ -19,7 +19,7 @@ public class BlockRegistry {
     public static final Supplier<Block> RESIN = registerBlock(
         "resin",
         ResinBlock::new,
-        BlockBehaviour.Properties.of().sound(SoundType.MOSS).strength(5.0f, 8.0f).randomTicks()
+        BlockBehaviour.Properties.of().sound(BlockSoundSets.MOSS).strength(5.0f, 8.0f).randomTicks()
     );
 
     public static final Supplier<BlockItem> RESIN_ITEM = ItemRegistry.registerItem(
@@ -31,7 +31,7 @@ public class BlockRegistry {
     public static final Supplier<Block> RESIN_BLOCK = registerBlock(
         "resin_block",
         properties -> new AbstractResinBlock(properties) {},
-        BlockBehaviour.Properties.of().sound(SoundType.MOSS).strength(5.0f, 8.0f).randomTicks()
+        BlockBehaviour.Properties.of().sound(BlockSoundSets.MOSS).strength(5.0f, 8.0f).randomTicks()
     );
 
     public static final Supplier<BlockItem> RESIN_BLOCK_ITEM = ItemRegistry.registerItem(
@@ -43,7 +43,7 @@ public class BlockRegistry {
     public static final Supplier<Block> RESIN_VENT = registerBlock(
         "resin_vent",
         VentBlock::new,
-        BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(5.0f, 8.0f)
+        BlockBehaviour.Properties.of().sound(BlockSoundSets.METAL).strength(5.0f, 8.0f)
     );
 
     public static final Supplier<BlockItem> RESIN_VENT_ITEM = ItemRegistry.registerItem(
@@ -55,7 +55,7 @@ public class BlockRegistry {
     public static final Supplier<Block> RESIN_WEB = registerBlock(
         "resin_web",
         ResinWebBlock::new,
-        BlockBehaviour.Properties.of().sound(SoundType.MOSS).strength(5.0f, 8.0f).noCollision().randomTicks()
+        BlockBehaviour.Properties.of().sound(BlockSoundSets.MOSS).strength(5.0f, 8.0f).noCollision().randomTicks()
     );
 
     public static final Supplier<BlockItem> RESIN_WEB_ITEM = ItemRegistry.registerItem(
@@ -69,7 +69,7 @@ public class BlockRegistry {
         ResinWebFullBlock::new,
         BlockBehaviour.Properties.of()
             .sound(
-                SoundType.MOSS
+                BlockSoundSets.MOSS
             )
             .noOcclusion()
             .requiresCorrectToolForDrops()

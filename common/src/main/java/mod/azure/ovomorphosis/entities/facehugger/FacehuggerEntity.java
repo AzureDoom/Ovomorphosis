@@ -20,7 +20,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -35,6 +34,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
@@ -214,8 +214,8 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
     }
 
     @Override
-    protected SoundEvent getAmbientSound() {
-        return SoundEvents.EMPTY;
+    protected @Nullable SoundEvent getAmbientSound() {
+        return null;
     }
 
     @Override
@@ -366,7 +366,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         moveAnalysis.update();
 
-        this.wasTouchingWater = player.isInWater();
+        this.playerInWater = player.isInWater();
 
         this.setAggressive(context.isSprinting());
 

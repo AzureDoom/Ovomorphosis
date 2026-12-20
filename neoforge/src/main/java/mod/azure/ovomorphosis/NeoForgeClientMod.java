@@ -1,9 +1,18 @@
 package mod.azure.ovomorphosis;
 
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
@@ -17,12 +26,25 @@ import mod.azure.ovomorphosis.registry.EntityRegistry;
 public class NeoForgeClientMod {
 
     @SubscribeEvent
-    public static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(EntityRegistry.OVOMORPH.get(), OvomorphRenderer::new);
-        event.registerEntityRenderer(EntityRegistry.FACEHUGGER.get(), FacehuggerRenderer::new);
-        event.registerEntityRenderer(EntityRegistry.CHESTBURSTER.get(), ChestbusterRenderer::new);
-        event.registerEntityRenderer(EntityRegistry.XENOMORPH.get(), XenomorphRenderer::new);
-        event.registerEntityRenderer(EntityRegistry.RUNNER.get(), RunnerRenderer::new);
-        event.registerEntityRenderer(EntityRegistry.ACID.get(), AcidEntityRender::new);
+    public static void registerRenderers(final RegisterEvent event) {
+        event.register(ClientRegistries.ENTITY_RENDERER, registry -> {
+            registerRenderer(registry::register, EntityRegistry.OVOMORPH.get(), OvomorphRenderer::new);
+            registerRenderer(registry::register, EntityRegistry.FACEHUGGER.get(), FacehuggerRenderer::new);
+            registerRenderer(registry::register, EntityRegistry.CHESTBURSTER.get(), ChestbusterRenderer::new);
+            registerRenderer(registry::register, EntityRegistry.XENOMORPH.get(), XenomorphRenderer::new);
+            registerRenderer(registry::register, EntityRegistry.RUNNER.get(), RunnerRenderer::new);
+            registerRenderer(registry::register, EntityRegistry.ACID.get(), AcidEntityRender::new);
+        });
+    }
+
+    private static <T extends Entity> void registerRenderer(
+        BiConsumer<Identifier, EntityRendererProvider<?>> registry,
+        EntityType<? extends T> type,
+        EntityRendererProvider<T> provider
+    ) {
+        registry.accept(
+            Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getKey(type)),
+            provider
+        );
     }
 }

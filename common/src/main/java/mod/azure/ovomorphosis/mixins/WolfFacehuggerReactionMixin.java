@@ -43,7 +43,10 @@ public class WolfFacehuggerReactionMixin {
         );
 
         if (!nearby.isEmpty()) {
-            self.playSound(SoundEvents.WOLF_GROWL_BABY.value(), 1.0F, self.getVoicePitch());
+            SoundEvents.BABY_WOLF_SOUND_SET.growlSound()
+                .ifPresent(
+                    sound -> self.playSound(sound, 1.0F, self.getVoicePitch())
+                );
             ovomorphosis$growlCooldown = COOLDOWN_TICKS;
         }
     }

@@ -254,7 +254,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     }
 
     public float getGrowthScale() {
-        return Mth.clamp(
+        return Math.clamp(
             0.5F + ((this.getGrowth() / this.getMaxGrowth()) * 0.5F),
             0.5F,
             1.0F
@@ -632,7 +632,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         moveAnalysis.update();
 
-        this.wasTouchingWater = player.isInWater();
+        this.playerInWater = player.isInWater();
 
         this.setAggressive(context.isSprinting());
 

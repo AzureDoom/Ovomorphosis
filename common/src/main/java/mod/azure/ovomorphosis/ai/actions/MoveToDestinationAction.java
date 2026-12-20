@@ -408,7 +408,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
                         var entranceYError = tunnelCenter.y - mob.getY();
                         var closeEnoughToClimb = horiz.lengthSqr() < 2.25D;
                         if (canCrawl && entranceYError > 0.25D && closeEnoughToClimb) {
-                            var climbY = Mth.clamp(entranceYError * 0.6D, speed * 0.5D, speed);
+                            var climbY = Math.clamp(entranceYError * 0.6D, speed * 0.5D, speed);
                             move = new Vec3(move.x, climbY, move.z);
                             CrawlController.setWallCrawling(mob, true);
                             CrawlController.updateCrawlOrientation(mob, move);
@@ -640,9 +640,9 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
                 var centerMove = horizontal.normalize().scale(speed);
                 double vertical;
                 if (yError > 0.20D) {
-                    vertical = Mth.clamp(yError * 0.35D, 0.08D, 0.32D);
+                    vertical = Math.clamp(yError * 0.35D, 0.08D, 0.32D);
                 } else if (yError < -0.20D) {
-                    vertical = Mth.clamp(yError * 0.35D, -0.32D, -0.04D);
+                    vertical = Math.clamp(yError * 0.35D, -0.32D, -0.04D);
                 } else {
                     vertical = mob.getDeltaMovement().y * 0.20D;
                 }
@@ -666,7 +666,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
             }
 
             if (Math.abs(yError) > 0.20D) {
-                var vertical = Mth.clamp(yError * 0.35D, -0.32D, 0.32D);
+                var vertical = Math.clamp(yError * 0.35D, -0.32D, 0.32D);
                 var tunnelVelocity = new Vec3(0.0D, vertical, 0.0D);
                 var descending = yError < -0.20D;
                 CrawlController.setWallCrawling(mob, !descending);
@@ -701,7 +701,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
             if (destAbove) {
                 crawlVelocity = new Vec3(intoWall.x, speed * 0.85D, intoWall.z);
             } else if (yError < -0.10D) {
-                var verticalSpeed = Mth.clamp(yError * 0.45D, -speed, -speed * 0.15D);
+                var verticalSpeed = Math.clamp(yError * 0.45D, -speed, -speed * 0.15D);
                 if (horizontal.lengthSqr() > 0.01D) {
                     var moveDir = horizontal.normalize().scale(speed);
                     crawlVelocity = new Vec3(moveDir.x + intoWall.x, verticalSpeed, moveDir.z + intoWall.z);
@@ -714,7 +714,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
                     }
                 }
             } else if (yError > 0.10D) {
-                var verticalSpeed = Mth.clamp(yError * 0.45D, 0.0D, speed);
+                var verticalSpeed = Math.clamp(yError * 0.45D, 0.0D, speed);
                 if (horizontal.lengthSqr() > 0.01D) {
                     var moveDir = horizontal.normalize().scale(speed);
                     crawlVelocity = new Vec3(moveDir.x + intoWall.x, verticalSpeed, moveDir.z + intoWall.z);
@@ -980,7 +980,7 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
             if (horizontalDistSqr < 0.35D * 0.35D)
                 return true;
 
-            var reach = Mth.clamp(1.6D - mob.getBbWidth(), 0.45D, 1.0D);
+            var reach = Math.clamp(1.6D - mob.getBbWidth(), 0.45D, 1.0D);
             if (horizontalDistSqr >= reach * reach)
                 return false;
 
@@ -1214,11 +1214,11 @@ public final class MoveToDestinationAction<E extends Mob, G> implements Action<E
         var absZ = Math.abs(toEntrance.z);
         if (absZ > absX) {
             var xError = tunnelCenter.x - mob.getX();
-            var xCorrect = Mth.clamp(xError * 2.0D, -speed * 0.5D, speed * 0.5D);
+            var xCorrect = Math.clamp(xError * 2.0D, -speed * 0.5D, speed * 0.5D);
             return new Vec3(xCorrect, mob.getDeltaMovement().y, Math.copySign(speed, toEntrance.z));
         } else {
             var zError = tunnelCenter.z - mob.getZ();
-            var zCorrect = Mth.clamp(zError * 2.0D, -speed * 0.5D, speed * 0.5D);
+            var zCorrect = Math.clamp(zError * 2.0D, -speed * 0.5D, speed * 0.5D);
             return new Vec3(Math.copySign(speed, toEntrance.x), mob.getDeltaMovement().y, zCorrect);
         }
     }

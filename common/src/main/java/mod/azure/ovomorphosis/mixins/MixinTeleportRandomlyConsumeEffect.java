@@ -4,7 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
@@ -72,7 +71,7 @@ public class MixinTeleportRandomlyConsumeEffect {
 
         for (var i = 0; i < 16; i++) {
             var xOffset = alienEntity.getX() + (alienEntity.getRandom().nextDouble() - 0.5) * 16.0;
-            var yOffset = Mth.clamp(
+            var yOffset = Math.clamp(
                 alienEntity.getY() + (double) (alienEntity.getRandom().nextInt(16) - 8),
                 level.getMinY(),
                 level.getMinY() + level.getLogicalHeight() - 1

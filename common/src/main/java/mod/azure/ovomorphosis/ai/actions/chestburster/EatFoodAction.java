@@ -116,7 +116,7 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
             if (this.food != null && this.food.isAlive() && !this.food.getItem().isEmpty()) {
                 consumeOneFoodItem(mob, this.food);
                 if (this.food.getItem().is(ModTags.POTIONS)) {
-                    mob.playSound(SoundEvents.GLASS_BREAK);
+                    SoundEvents.GLASS.breakSound().ifPresent(mob::playSound);
                 } else {
                     mob.playSound(SoundEvents.GENERIC_EAT.value());
                 }
