@@ -83,6 +83,11 @@ public record ModTags() {
         CommonMod.modResource("scanner_blacklist")
     );
 
+    public static final TagKey<EntityType<?>> TARGET_BLACKLIST = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("target_blacklist")
+    );
+
     public static final TagKey<EntityType<?>> UNDEAD = TagKey.create(
         Registries.ENTITY_TYPE,
         CommonMod.modResource("undead")

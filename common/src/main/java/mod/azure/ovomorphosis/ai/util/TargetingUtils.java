@@ -75,6 +75,7 @@ public final class TargetingUtils {
             !e.hasControllingPassenger() &&
             (!e.isPassenger() || !(e.getVehicle() instanceof AbstractAlienEntity)) &&
             e.getFeetBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState() &&
+            !e.getType().is(ModTags.TARGET_BLACKLIST) &&
             !InfectionManager.isInfected(e);
     }
 
@@ -92,6 +93,7 @@ public final class TargetingUtils {
             !(e instanceof AbstractAlienEntity) &&
             e.getPassengers().stream().noneMatch(AbstractAlienEntity.class::isInstance) &&
             !e.hasControllingPassenger() &&
+            !e.getType().is(ModTags.TARGET_BLACKLIST) &&
             !InfectionManager.isInfected(e);
     }
 
