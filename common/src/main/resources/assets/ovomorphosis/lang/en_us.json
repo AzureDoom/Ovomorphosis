@@ -98,5 +98,8 @@
   "advancements.ovomorphosis.chestbursted.description": "You didn't survive, but something else did.",
   "advancements.ovomorphosis.eggmorphed.title": "A Fate Worse Than Death",
   "advancements.ovomorphosis.eggmorphed.description": "You didn't just die. You were repurposed.",
-  "death.attack.chest_burst": "%s's chest exploded!"
+  "death.attack.chest_burst": "%s's chest exploded!",
+  "tag.item.ovomorphosis.burster_foods": "Chestburster Foods",
+  "tag.item.ovomorphosis.facehugger_blocking_helmets": "Facehugger-Blocking Helmets",
+  "tag.item.ovomorphosis.potions": "Potions"
 }
