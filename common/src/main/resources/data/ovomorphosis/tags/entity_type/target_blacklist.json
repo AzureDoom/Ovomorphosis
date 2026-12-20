@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:wither",
+    {
+      "id": "atomicdawn:power_armor",
+      "required": false
+    }
+  ]
+}
