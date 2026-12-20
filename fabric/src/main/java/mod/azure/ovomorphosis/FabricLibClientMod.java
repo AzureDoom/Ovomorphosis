@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.RenderType;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
+import mod.azure.ovomorphosis.client.ScannerEmissiveModel;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
 import mod.azure.ovomorphosis.client.facehugger.FacehuggerRenderer;
 import mod.azure.ovomorphosis.client.ovomorph.OvomorphRenderer;
@@ -35,5 +36,6 @@ public class FabricLibClientMod implements ClientModInitializer {
             EggmorphProgressPacket.CODEC
         );
         ClientPlayNetworking.registerGlobalReceiver(HeadDataSyncPacket.TYPE, (packet, ctx) -> packet.handle());
+        ScannerEmissiveModel.register();
     }
 }

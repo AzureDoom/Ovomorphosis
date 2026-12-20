@@ -213,17 +213,23 @@
 			"predicate": {
 				"custom_model_data": 1
 			},
-			"model": "ovomorphosis:item/infection_scanner_symptomatic"
+			"model": "ovomorphosis:item/infection_scanner_dormant"
 		},
 		{
 			"predicate": {
 				"custom_model_data": 2
 			},
-			"model": "ovomorphosis:item/infection_scanner_critical"
+			"model": "ovomorphosis:item/infection_scanner_symptomatic"
 		},
 		{
 			"predicate": {
 				"custom_model_data": 3
+			},
+			"model": "ovomorphosis:item/infection_scanner_critical"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 4
 			},
 			"model": "ovomorphosis:item/infection_scanner_scanning"
 		}

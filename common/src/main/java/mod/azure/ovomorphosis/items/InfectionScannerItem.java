@@ -43,11 +43,13 @@ public class InfectionScannerItem extends Item {
 
     public static final int MODEL_CLEAR = 0;
 
-    public static final int MODEL_SYMPTOMATIC = 1;
+    public static final int MODEL_DORMANT = 1;
 
-    public static final int MODEL_CRITICAL = 2;
+    public static final int MODEL_SYMPTOMATIC = 2;
 
-    public static final int MODEL_SCANNING = 3;
+    public static final int MODEL_CRITICAL = 3;
+
+    public static final int MODEL_SCANNING = 4;
 
     private static final int SCAN_TICKS = 60;
 
@@ -97,7 +99,7 @@ public class InfectionScannerItem extends Item {
 
     @Override
     public @NotNull UseAnim getUseAnimation(@NotNull ItemStack stack) {
-        return UseAnim.BOW;
+        return UseAnim.NONE;
     }
 
     @Override
@@ -372,7 +374,7 @@ public class InfectionScannerItem extends Item {
                     );
                 message.withStyle(ChatFormatting.RED);
                 model = switch (phase) {
-                    case DORMANT -> MODEL_CLEAR;
+                    case DORMANT -> MODEL_DORMANT;
                     case SYMPTOMATIC -> MODEL_SYMPTOMATIC;
                     case CRITICAL -> MODEL_CRITICAL;
                 };
