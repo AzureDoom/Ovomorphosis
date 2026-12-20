@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -81,6 +82,46 @@ public class HeldItemRendererMixin {
         var i = arm == HumanoidArm.RIGHT ? 1F : -1F;
 
         poseStack.translate(i * -0.5F, -0.2F, -0.3F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(i * 10.0F));
+    }
+
+    @Inject(
+        method = "renderArmWithItem",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V",
+            shift = At.Shift.AFTER,
+            ordinal = 0
+        )
+    )
+    private void ovomorphosis$scannerAimOffset(
+        AbstractClientPlayer player,
+        float partialTicks,
+        float pitch,
+        InteractionHand hand,
+        float swingProgress,
+        ItemStack stack,
+        float equippedProgress,
+        PoseStack poseStack,
+        MultiBufferSource buffer,
+        int combinedLight,
+        CallbackInfo ci
+    ) {
+        if (
+            !(stack.getItem() instanceof InfectionScannerItem)
+                || !player.isUsingItem()
+                || player.getUsedItemHand() != hand
+                || player.getUseItemRemainingTicks() <= 0
+        )
+            return;
+
+        var arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        var i = arm == HumanoidArm.RIGHT ? 1F : -1F;
+        var elapsed = stack.getUseDuration() - (player.getUseItemRemainingTicks() - partialTicks + 1.0F);
+        var charge = Mth.clamp(elapsed / 20.0F, 0.0F, 1.0F);
+        var shake = charge > 0.1F ? Mth.sin((elapsed - 0.1F) * 1.3F) * (charge - 0.1F) * 0.004F : 0.0F;
+
+        poseStack.translate(i * -0.5F, -0.2F + shake, -0.3F + charge * 0.04F);
         poseStack.mulPose(Axis.YP.rotationDegrees(i * 10.0F));
     }
 

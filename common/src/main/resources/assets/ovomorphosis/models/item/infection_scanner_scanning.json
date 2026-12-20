@@ -7,6 +7,7 @@
 		"7": "ovomorphosis:item/copper_plate",
 		"9": "ovomorphosis:item/copper_handle",
 		"10": "ovomorphosis:item/redstone_led_unlit",
+		"eyes": "ovomorphosis:item/scanner_eyes",
 		"particle": "ovomorphosis:item/amethyst_shard"
 	},
 	"elements": [
@@ -151,6 +152,33 @@
 				"west": {"uv": [0, 0, 0, 4], "texture": "#5"},
 				"up": {"uv": [4, 0, 0, 0], "texture": "#5"},
 				"down": {"uv": [4, 0, 0, 0], "texture": "#5"}
+			}
+		},
+		{
+			"from": [4, 0, 3.99],
+			"to": [12, 8, 3.99],
+			"shade": false,
+			"forge_data": {"block_light": 15, "sky_light": 15},
+			"faces": {
+				"north": {"uv": [4, 4, 8, 8], "texture": "#eyes"}
+			}
+		},
+		{
+			"from": [4, 0, 8.01],
+			"to": [12, 8, 8.01],
+			"shade": false,
+			"forge_data": {"block_light": 15, "sky_light": 15},
+			"faces": {
+				"south": {"uv": [10, 4, 14, 8], "texture": "#eyes"}
+			}
+		},
+		{
+			"from": [5, 1, 12.01],
+			"to": [11, 7, 12.01],
+			"shade": false,
+			"forge_data": {"block_light": 15, "sky_light": 15},
+			"faces": {
+				"south": {"uv": [12.5, 4.5, 15.5, 7.5], "texture": "#eyes"}
 			}
 		}
 	],
