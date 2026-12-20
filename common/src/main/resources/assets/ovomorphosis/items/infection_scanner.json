@@ -21,6 +21,13 @@
           "type": "minecraft:model",
           "model": "ovomorphosis:item/infection_scanner_critical"
         }
+      },
+      {
+        "threshold": 3,
+        "model": {
+          "type": "minecraft:model",
+          "model": "ovomorphosis:item/infection_scanner_scanning"
+        }
       }
     ]
   }

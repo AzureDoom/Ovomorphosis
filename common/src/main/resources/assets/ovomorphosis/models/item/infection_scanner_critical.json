@@ -2,7 +2,7 @@
 	"format_version": "1.9.0",
 	"credit": "Made with Blockbench",
 	"textures": {
-		"1": "ovomorphosis:item/scanner_body_on",
+		"1": "ovomorphosis:item/scanner_body_off",
 		"5": "ovomorphosis:item/amethyst_shard",
 		"7": "ovomorphosis:item/copper_plate",
 		"9": "ovomorphosis:item/copper_handle",
