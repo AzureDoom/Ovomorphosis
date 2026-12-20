@@ -127,6 +127,22 @@
     {
       "id": "livingthings:nether_knight",
       "required": false
+    },
+    {
+      "id": "atomicdawn:deathclaw",
+      "required": false
+    },
+    {
+      "id": "atomicdawn:super_mutant",
+      "required": false
+    },
+    {
+      "id": "atomicdawn:scorchbeast",
+      "required": false
+    },
+    {
+      "id": "atomicdawn:mister_handy",
+      "required": false
     }
   ]
 }
