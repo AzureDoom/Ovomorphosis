@@ -5,11 +5,17 @@ import mod.azure.azurelib.common.animation.controller.AzAnimationController;
 import mod.azure.azurelib.common.animation.controller.AzAnimationControllerContainer;
 import mod.azure.azurelib.common.animation.controller.keyframe.AzKeyframeCallbacks;
 import mod.azure.azurelib.common.animation.impl.AzEntityAnimator;
+import mod.azure.azurelib.common.animation.pose.AzPoseModifierRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.client.pose.SurfaceConformModifier;
+import mod.azure.ovomorphosis.client.pose.SurfaceConformSolver;
+import mod.azure.ovomorphosis.client.pose.SurfaceLimbModifier;
 import mod.azure.ovomorphosis.entities.runner.RunnerEntity;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.CommonStrings;
@@ -56,6 +62,50 @@ public class RunnerAnimator extends AzEntityAnimator<RunnerEntity> {
         animationControllerContainer.add(
             AzAnimationController.builder(this, CommonStrings.ATTACK_CONTROLLER).build()
         );
+    }
+
+    @Override
+    protected void registerPoseModifiers(AzPoseModifierRegistry<RunnerEntity> modifiers) {
+        modifiers.add(
+            "tail_surface",
+            new SurfaceConformModifier<RunnerEntity>(
+                SurfaceConformSolver.Mode.WRAP,
+                6.0F,
+                1.0F,
+                "gTail1",
+                "gTail2",
+                "gTail3",
+                "gTail4",
+                "gTail5",
+                "gTail6",
+                "gTail7",
+                "gTail8"
+            ).onlyWhenClinging()
+        ).priority(50);
+
+        modifiers.add(
+            "body_surface",
+            new SurfaceConformModifier<RunnerEntity>(
+                SurfaceConformSolver.Mode.WRAP,
+                -8.0F,
+                2.5F,
+                "gStomach",
+                "gChest",
+                "gNeck",
+                "gHead"
+            ).onlyWhenClinging()
+        ).priority(50);
+
+        for (var side : new String[] { "Left", "Right" }) {
+            modifiers.add(
+                side.toLowerCase(Locale.ROOT) + "_arm_surface",
+                new SurfaceLimbModifier<RunnerEntity>("g" + side + "Bicep", "g" + side + "Forearm", "g" + side + "Hand")
+            ).priority(60);
+            modifiers.add(
+                side.toLowerCase(Locale.ROOT) + "_leg_surface",
+                new SurfaceLimbModifier<RunnerEntity>("g" + side + "Leg", "g" + side + "Shin", "g" + side + "Foot")
+            ).priority(60);
+        }
     }
 
     @Override

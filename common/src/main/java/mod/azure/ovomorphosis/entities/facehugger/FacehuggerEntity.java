@@ -5,7 +5,6 @@ import com.azure.azurecortex.goap.EmergencyDetector;
 import com.azure.azurecortex.goap.GoalExecutor;
 import com.azure.azurecortex.goap.GoalFailureCooldowns;
 import com.azure.azurecortex.goap.PlannedGoal;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
 import mod.azure.azurelib.common.compat.morph.AzMorphContext;
@@ -48,6 +47,9 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
     private static final AzHitboxSet HITBOXES = AlienHitboxes.facehugger();
 
+    private static final EntityDataAccessor<Boolean> IS_WINDING_UP =
+        SynchedEntityData.defineId(FacehuggerEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final EntityDataAccessor<Boolean> IS_INFERTILE = SynchedEntityData.defineId(
         FacehuggerEntity.class,
         EntityDataSerializers.BOOLEAN
@@ -78,6 +80,19 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
         );
     }
 
+    public boolean isWindingUp() {
+        return this.entityData.get(IS_WINDING_UP);
+    }
+
+    public void setWindingUp(boolean windingUp) {
+        this.entityData.set(IS_WINDING_UP, windingUp);
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
+    }
+
     @Override
     public AzHitboxSet getHitboxSet() {
         return HITBOXES;
@@ -98,7 +113,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
             tickGoalPlanner();
             brainRuntime.tick();
             tickLeapRecovery();
-            CrawlController.updateWallCrawlingPhysics(this);
+            tickSurfaceNavigation();
         }
 
         this.handleAttachmentToHost();
@@ -194,6 +209,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
     public void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
         super.defineSynchedData(builder);
         builder.define(IS_INFERTILE, false);
+        builder.define(IS_WINDING_UP, false);
     }
 
     @Override
@@ -290,11 +306,14 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
     }
 
     public void playAnimation(ClientAnimState next) {
-        if (currentClientAnim == next) {
+        if (
+            currentClientAnim == next && (next == ClientAnimState.DEATH || lastAnimationTick == this.tickCount)
+        ) {
             return;
         }
 
         currentClientAnim = next;
+        lastAnimationTick = this.tickCount;
 
         switch (next) {
             case DEATH -> animationDispatcher.clientDeath();
@@ -316,7 +335,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
             return;
         }
 
-        if (!this.onGround() && !this.isInWater()) {
+        if (!this.onGround() && !this.isInWater() && !this.isClinging()) {
             playAnimation(ClientAnimState.IN_AIR);
             return;
         }

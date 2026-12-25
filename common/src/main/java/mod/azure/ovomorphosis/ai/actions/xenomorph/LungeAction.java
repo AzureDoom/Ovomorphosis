@@ -8,6 +8,7 @@ import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,8 +21,7 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
 
     private enum Phase {
         WIND_UP,
-        AIRBORNE,
-        LAND
+        AIRBORNE
     }
 
     private static final double KITING_DOT_THRESHOLD = 0.25D;
@@ -30,22 +30,66 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
 
     private static final float NON_KITE_LUNGE_CHANCE = 0.25f;
 
+    private static final double STRIKE_REACH = 1.2D;
+
+    private static final double LANDING_REACH = 2.8D;
+
+    private static final double LAUNCH_VELOCITY = 0.42D;
+
+    private static final double MIN_SPEED = 0.5D;
+
+    private static final double MAX_SPEED = 1.15D;
+
+    private static final double STRUCK_SPEED_FACTOR = 0.5D;
+
+    private static final int MAX_FLIGHT_TICKS = 30;
+
+    private static final int MAX_BLOCKED_TICKS = 3;
+
+    private static final int LUNGE_COOLDOWN_TICKS = 80;
+
+    private static final int INTERRUPTED_COOLDOWN_TICKS = 20;
+
     private Phase phase;
 
     private int phaseAge;
 
     private Vec3 lungeDir;
 
+    private double lungeSpeed;
+
+    private int flightTicks;
+
+    private int blockedTicks;
+
+    private boolean struck;
+
     private final int priority;
+
+    private final int launchTick;
+
+    private final int inAirTick;
 
     private final Consumer<E> windUpAnimation;
 
     private final Consumer<E> lungeAnimation;
 
-    public LungeAction(int priority, Consumer<E> windUpAnimation, Consumer<E> lungeAnimation) {
+    private final Consumer<E> stopAnimation;
+
+    public LungeAction(
+        int priority,
+        int launchTick,
+        int inAirTick,
+        Consumer<E> windUpAnimation,
+        Consumer<E> lungeAnimation,
+        Consumer<E> stopAnimation
+    ) {
         this.priority = priority;
+        this.launchTick = launchTick;
+        this.inAirTick = inAirTick;
         this.windUpAnimation = windUpAnimation;
         this.lungeAnimation = lungeAnimation;
+        this.stopAnimation = stopAnimation;
     }
 
     public static boolean canLunge(AbstractAlienEntity mob, LivingEntity target, CooldownTracker cooldowns) {
@@ -56,10 +100,33 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         if (distSq < 3.0 * 3.0 || distSq > 14.0 * 14.0)
             return false;
 
-        if (isTargetKiting(mob, target))
-            return true;
+        if (!mob.onGround() || mob.isClinging())
+            return false;
 
-        return mob.getRandom().nextFloat() < NON_KITE_LUNGE_CHANCE;
+        if (!isTargetKiting(mob, target) && mob.getRandom().nextFloat() >= NON_KITE_LUNGE_CHANCE)
+            return false;
+
+        return hasClearFlightPath(mob, target);
+    }
+
+    private static boolean hasClearFlightPath(AbstractAlienEntity mob, LivingEntity target) {
+        if (!MeleeHitResolver.hasMeleeLineOfSight(mob, target))
+            return false;
+
+        var direction = horizontalDirection(mob, target);
+        return mob.level().noBlockCollision(mob, mob.getBoundingBox().move(0.0D, 1.0D, 0.0D))
+            && mob.level().noBlockCollision(mob, mob.getBoundingBox().move(direction.x, 1.0D, direction.z));
+    }
+
+    private static Vec3 horizontalDirection(AbstractAlienEntity mob, LivingEntity target) {
+        var toTarget = target.position().subtract(mob.position());
+        var horizontal = new Vec3(toTarget.x, 0.0D, toTarget.z);
+
+        if (horizontal.lengthSqr() <= 0.0001D) {
+            horizontal = Vec3.directionFromRotation(0.0F, mob.getYRot());
+        }
+
+        return horizontal.normalize();
     }
 
     /**
@@ -90,8 +157,12 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 1);
         phase = Phase.WIND_UP;
         phaseAge = 0;
+        flightTicks = 0;
+        blockedTicks = 0;
+        struck = false;
         lungeDir = null;
         mob.setAggressive(true);
+        stopCrawling(mob);
         windUpAnimation.accept(mob);
     }
 
@@ -101,23 +172,33 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
             return ActionOutcome.failed();
 
         var target = blackboard.get(CommonBlackboardKeys.TARGET);
-        if (target == null || !target.isAlive()) {
+        var hasTarget = target != null && target.isAlive();
+
+        if (!hasTarget && phase == Phase.WIND_UP) {
             return ActionOutcome.failed(PlanFailureReason.FAILED_TARGET_LOST);
         }
 
         phaseAge++;
 
-        return switch (phase) {
-            case WIND_UP -> tickWindUp(mob, target);
-            case AIRBORNE -> tickAirborne(mob, target, cooldowns);
-            case LAND -> tickLand(mob, target, blackboard, cooldowns);
-        };
+        return phase == Phase.WIND_UP
+            ? tickWindUp(mob, target)
+            : tickAirborne(mob, hasTarget ? target : null, blackboard);
     }
 
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
+        if (phase == Phase.WIND_UP) {
+            cooldowns.set(CommonBlackboardKeys.LUNGE_COOLDOWN, INTERRUPTED_COOLDOWN_TICKS);
+        } else {
+            cooldowns.set(
+                CommonBlackboardKeys.LUNGE_COOLDOWN,
+                struck ? LUNGE_COOLDOWN_TICKS : LUNGE_COOLDOWN_TICKS / 2
+            );
+        }
+
         mob.setAggressive(false);
         lungeDir = null;
+        stopAnimation.accept(mob);
     }
 
     @Override
@@ -131,53 +212,68 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
     }
 
     private ActionOutcome<G> tickWindUp(E mob, LivingEntity target) {
+        var direction = horizontalDirection(mob, target);
+
         mob.setDeltaMovement(0, mob.getDeltaMovement().y, 0);
         mob.getLookControl().setLookAt(target, 30f, 30f);
+        turnTowards(mob, direction, 25.0F);
 
-        if (phaseAge >= 6) {
-            var toTarget = target.position().subtract(mob.position());
-            var horizontal = new Vec3(toTarget.x, 0, toTarget.z);
-            lungeDir = horizontal.lengthSqr() > 0.0001D
-                ? horizontal.normalize()
-                : mob.getLookAngle();
+        if (phaseAge >= launchTick) {
+            launch(mob, target, direction);
+        }
 
+        return ActionOutcome.running();
+    }
+
+    private void launch(E mob, LivingEntity target, Vec3 direction) {
+        var offset = target.position().subtract(mob.position());
+        var gap = Math.sqrt(offset.x * offset.x + offset.z * offset.z)
+            - (mob.getBbWidth() + target.getBbWidth()) * 0.5D;
+        var rise = Math.clamp(offset.y, -2.5D, 2.5D);
+        var upward = LAUNCH_VELOCITY + Math.max(0.0D, rise) * 0.12D;
+
+        lungeDir = direction;
+        lungeSpeed = Math.clamp(gap / estimateFlightTicks(mob, upward, rise), MIN_SPEED, MAX_SPEED);
+
+        stopCrawling(mob);
+        turnTowards(mob, direction, 180.0F);
+        fly(mob, upward, lungeSpeed);
+
+        phase = Phase.AIRBORNE;
+        phaseAge = 0;
+    }
+
+    private int estimateFlightTicks(E mob, double upward, double rise) {
+        var height = 0.0D;
+        var velocity = upward;
+
+        for (var ticks = 1; ticks < MAX_FLIGHT_TICKS; ticks++) {
+            height += velocity;
+            velocity = (velocity - mob.getGravity()) * 0.98D;
+
+            if (velocity < 0.0D && height <= rise) {
+                return ticks;
+            }
+        }
+
+        return MAX_FLIGHT_TICKS;
+    }
+
+    private ActionOutcome<G> tickAirborne(E mob, LivingEntity target, Blackboard blackboard) {
+        flightTicks++;
+
+        if (flightTicks == inAirTick - launchTick) {
             lungeAnimation.accept(mob);
-            mob.setDeltaMovement(
-                lungeDir.x * 1.05D,
-                0.45D,
-                lungeDir.z * 1.05D
-            );
-            mob.hasImpulse = true;
-
-            phase = Phase.AIRBORNE;
-            phaseAge = 0;
-        }
-        return ActionOutcome.running();
-    }
-
-    private ActionOutcome<G> tickAirborne(E mob, LivingEntity target, CooldownTracker cooldowns) {
-        if (TargetingUtils.isInAttackRange(mob, target, 2.8D)) {
-            phase = Phase.LAND;
-            phaseAge = 0;
-            return ActionOutcome.running();
         }
 
-        if (mob.onGround() && phaseAge > 2) {
-            cooldowns.set(CommonBlackboardKeys.LUNGE_COOLDOWN, 80 / 2);
-            return ActionOutcome.success();
-        }
+        var landed = mob.onGround() && flightTicks > 2;
 
-        if (phaseAge >= 30) {
-            cooldowns.set(CommonBlackboardKeys.LUNGE_COOLDOWN, 80 / 2);
-            return ActionOutcome.success();
-        }
+        if (!struck && target != null) {
+            var reach = landed ? LANDING_REACH : STRIKE_REACH;
 
-        return ActionOutcome.running();
-    }
+            if (TargetingUtils.isInAttackRange(mob, target, reach) && MeleeHitResolver.tryStrike(mob, target, reach)) {
+                struck = true;
 
-    private ActionOutcome<G> tickLand(E mob, LivingEntity target, Blackboard blackboard, CooldownTracker cooldowns) {
-        if (phaseAge == 1) {
-            if (MeleeHitResolver.tryStrike(mob, target, 2.8D)) {
                 if (!target.isAlive()) {
                     blackboard.set(CommonBlackboardKeys.TARGET, null);
                     mob.setTarget(null);
@@ -185,8 +281,41 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
             }
         }
 
-        cooldowns.set(CommonBlackboardKeys.LUNGE_COOLDOWN, 80);
-        mob.setAggressive(false);
-        return ActionOutcome.success();
+        if (landed || mob.isInWater() || flightTicks >= MAX_FLIGHT_TICKS) {
+            return ActionOutcome.success();
+        }
+
+        blockedTicks = mob.horizontalCollision ? blockedTicks + 1 : 0;
+
+        if (blockedTicks >= MAX_BLOCKED_TICKS) {
+            mob.setDeltaMovement(0.0D, Math.min(0.0D, mob.getDeltaMovement().y), 0.0D);
+            mob.hasImpulse = true;
+            return ActionOutcome.success();
+        }
+
+        stopCrawling(mob);
+        fly(mob, mob.getDeltaMovement().y, struck ? lungeSpeed * STRUCK_SPEED_FACTOR : lungeSpeed);
+
+        return ActionOutcome.running();
+    }
+
+    private void fly(E mob, double vertical, double speed) {
+        mob.setDeltaMovement(lungeDir.x * speed, vertical, lungeDir.z * speed);
+        mob.hasImpulse = true;
+    }
+
+    private void stopCrawling(E mob) {
+        var navigator = mob.getSurfaceNavigator();
+
+        if (navigator != null) {
+            navigator.release();
+        }
+    }
+
+    private void turnTowards(E mob, Vec3 direction, float maxTurn) {
+        var yaw = (float) (Mth.atan2(direction.z, direction.x) * Mth.RAD_TO_DEG) - 90.0F;
+        var turned = Mth.approachDegrees(mob.getYRot(), yaw, maxTurn);
+        mob.setYRot(turned);
+        mob.yBodyRot = turned;
     }
 }

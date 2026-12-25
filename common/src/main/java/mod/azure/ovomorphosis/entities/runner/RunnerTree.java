@@ -5,13 +5,13 @@ import com.azure.azurecortex.action.combat.AttackSelector;
 import com.azure.azurecortex.api.behavior.BehaviorNode;
 import com.azure.azurecortex.api.behavior.BehaviorResult;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.InterruptCategory;
 import net.minecraft.tags.FluidTags;
 
 import java.util.List;
 
 import mod.azure.ovomorphosis.ai.actions.*;
+import mod.azure.ovomorphosis.ai.actions.runner.SleepAction;
 import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
@@ -46,27 +46,32 @@ public class RunnerTree {
         var dodge = new DodgeProjectileAction<RunnerEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<RunnerEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<RunnerEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
-        var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.3D, 25, true);
-        var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.53D, 20, true);
-        var moveToTargetAmbush = new MoveToTargetAction<RunnerEntity, AiGoalType>(0.6D, 0.22D, 18, true);
+        var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.3D, 25);
+        var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.53D, 20);
+        var moveToTargetAmbush = new MoveToTargetAction<RunnerEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<RunnerEntity, AiGoalType>(95);
 
         var lunge = new LungeAction<RunnerEntity, AiGoalType>(
             105,
+            11,
+            13,
             x -> x.animationDispatcher.serverWindUp(),
-            x -> x.animationDispatcher.clientInAir()
+            x -> x.animationDispatcher.serverInAir(),
+            x -> x.animationDispatcher.serverStopAttack()
         );
         var swipeCombo = new XenomorphCombatAction<RunnerEntity, AiGoalType>(
             "swipe_combo",
             35,
+            6,
+            15,
             100,
             x -> x.animationDispatcher.serverAttack()
         );
         var tailPunish = new TimedAttackAction<RunnerEntity, AiGoalType>(
             "tail_attack",
             45,
-            8,
-            5,
+            23,
+            9,
             110,
             x -> x.animationDispatcher.serverTailAttack()
         );
@@ -75,6 +80,7 @@ public class RunnerTree {
         var breakToTarget = new BreakToTargetAction<RunnerEntity>();
         var wander = new WanderAction<RunnerEntity, AiGoalType>(0.06D, 10, 6.0D, 60, 160, true);
         var idle = new IdleAction<RunnerEntity, AiGoalType>(40, 100, 2);
+        var sleep = new SleepAction<AiGoalType>(1200, 2400, 1200, 12);
 
         var meleeAttacks = List.of(
             new AttackProfile<>("tail_attack", tailPunish, "tail_attack", 0.0D, 1.8D, 110),
@@ -82,6 +88,9 @@ public class RunnerTree {
         );
 
         return (runner, blackboard, cooldowns) -> {
+            if (runner.isDeadOrDying()) {
+                return BehaviorResult.none();
+            }
 
             var currentTarget = blackboard.get(CommonBlackboardKeys.TARGET);
             if (currentTarget != null && !currentTarget.isAlive()) {
@@ -247,15 +256,6 @@ public class RunnerTree {
                 return BehaviorResult.run(swim, 200);
             }
 
-            if (CrawlController.wasRecentlyWallCrawling(runner)) {
-                if (blackboard.get(CommonBlackboardKeys.DESTINATION) == null) {
-                    var groundPos = TargetingUtils.findNearbyGroundPos(runner);
-                    if (groundPos != null)
-                        blackboard.set(CommonBlackboardKeys.DESTINATION, groundPos);
-                }
-                return BehaviorResult.run(destinationMove, 5);
-            }
-
             if (
                 goalType == AiGoalType.KILL_LIGHTS
                     || (cooldowns.ready(AiKeys.LIGHT_SCAN_COOLDOWN)
@@ -266,6 +266,9 @@ public class RunnerTree {
 
             if (!cooldowns.isOnCooldown(CommonBlackboardKeys.PASSIVE_DECISION)) {
                 cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 180);
+                if (sleep.canStart(runner, cooldowns) && runner.getRandom().nextFloat() < 0.15F) {
+                    return BehaviorResult.run(sleep, 12);
+                }
                 if (runner.getRandom().nextFloat() < 0.65F) {
                     return BehaviorResult.run(wander, 10);
                 }

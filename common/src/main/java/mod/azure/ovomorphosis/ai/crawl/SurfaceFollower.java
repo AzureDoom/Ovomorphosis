@@ -1,0 +1,539 @@
+package mod.azure.ovomorphosis.ai.crawl;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SurfaceFollower {
+
+    public enum Motion {
+        WALK,
+        CLING,
+        AIR,
+        SWIM
+    }
+
+    public enum Progress {
+        MOVING,
+        FINISHED,
+        STUCK
+    }
+
+    private static final double CORNER_TOLERANCE = 0.05D;
+
+    private static final double SURFACE_GAP = 0.01D;
+
+    private static final double ADHESION = 0.06D;
+
+    private static final double MAX_STEP_DOWN = 0.35D;
+
+    private static final double LANDING_HEIGHT = 0.65D;
+
+    private static final double RAISED_HEIGHT = 0.5D;
+
+    private static final double FLUSH_HEIGHT = 0.1D;
+
+    private static final int STUCK_TICKS = 12;
+
+    private static final int MAX_AIR_TICKS = 60;
+
+    private static final int MAX_SHORTCUT = 6;
+
+    private static final double SAMPLE_SPACING = 0.2D;
+
+    private final SurfaceGrid grid;
+
+    private final int bodyHeight;
+
+    private final double cubeHalf;
+
+    private final double walkHalf;
+
+    private List<SurfaceNode> path = List.of();
+
+    private int index;
+
+    private boolean roundingCorner;
+
+    private boolean leftLedge;
+
+    private int airTicks;
+
+    private int stuckTicks;
+
+    private double closest;
+
+    private double targetX;
+
+    private double targetY;
+
+    private double targetZ;
+
+    private int face = SurfaceFace.DOWN;
+
+    private Motion motion = Motion.WALK;
+
+    private double velocityX;
+
+    private double velocityY;
+
+    private double velocityZ;
+
+    public SurfaceFollower(SurfaceGrid grid, int bodyHeight, double cubeHalf, double walkHalf) {
+        this.grid = grid;
+        this.bodyHeight = bodyHeight;
+        this.cubeHalf = cubeHalf;
+        this.walkHalf = walkHalf;
+    }
+
+    public void follow(List<SurfaceNode> path) {
+        follow(path, false);
+    }
+
+    public void follow(List<SurfaceNode> path, boolean returnToStart) {
+        this.path = path;
+        this.index = 0;
+
+        if (!path.isEmpty()) {
+            this.face = path.getFirst().face();
+            advance();
+
+            if (returnToStart) {
+                this.index = 0;
+            }
+        }
+    }
+
+    public SurfaceNode keepOnly(int nodes) {
+        if (path.get(index).move() == SurfaceMove.FALL) {
+            path = new ArrayList<>(path.subList(0, index + 1));
+        } else {
+            path = new ArrayList<>(path.subList(0, Math.min(path.size(), index + nodes)));
+        }
+
+        return path.getLast();
+    }
+
+    public void extend(List<SurfaceNode> continuation) {
+        var extended = new ArrayList<>(path);
+        extended.addAll(continuation.subList(1, continuation.size()));
+        path = extended;
+    }
+
+    public boolean hasPath() {
+        return index < path.size();
+    }
+
+    public SurfaceNode current() {
+        return path.get(index);
+    }
+
+    public SurfaceNode last() {
+        return path.getLast();
+    }
+
+    public int remaining() {
+        return path.size() - index;
+    }
+
+    public int face() {
+        return face;
+    }
+
+    public Motion motion() {
+        return motion;
+    }
+
+    public double velocityX() {
+        return velocityX;
+    }
+
+    public double velocityY() {
+        return velocityY;
+    }
+
+    public double velocityZ() {
+        return velocityZ;
+    }
+
+    public double targetX() {
+        return targetX;
+    }
+
+    public double targetY() {
+        return targetY;
+    }
+
+    public double targetZ() {
+        return targetZ;
+    }
+
+    public Progress tick(double x, double y, double z, boolean onGround, double speed) {
+        velocityX = 0.0D;
+        velocityY = 0.0D;
+        velocityZ = 0.0D;
+
+        for (var guard = 0; guard < 8; guard++) {
+            if (!hasPath()) {
+                return Progress.FINISHED;
+            }
+
+            if (!steer(x, y, z, onGround, speed)) {
+                break;
+            }
+        }
+
+        if (!hasPath()) {
+            return Progress.FINISHED;
+        }
+
+        return trackProgress(x, y, z) ? Progress.MOVING : Progress.STUCK;
+    }
+
+    private boolean trackProgress(double x, double y, double z) {
+        if (motion == Motion.AIR) {
+            return ++airTicks < MAX_AIR_TICKS;
+        }
+
+        airTicks = 0;
+
+        var distance = distance(x, y, z, motion != Motion.WALK);
+
+        if (distance < closest - 0.02D) {
+            closest = distance;
+            stuckTicks = 0;
+            return true;
+        }
+
+        return ++stuckTicks < STUCK_TICKS;
+    }
+
+    private double distance(double x, double y, double z, boolean vertical) {
+        var dx = targetX - x;
+        var dy = vertical ? targetY - y : 0.0D;
+        var dz = targetZ - z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private boolean steer(double x, double y, double z, boolean onGround, double speed) {
+        var node = current();
+
+        return switch (node.move()) {
+            case OUTER_CORNER -> steerOuterCorner(node, x, y, z, speed);
+            case FALL -> steerFall(node, x, y, z, onGround, speed);
+            case SWIM -> steerSwim(node, x, y, z, speed);
+            case STEP_UP -> steerStepUp(node, x, y, z, speed);
+            default -> steerSurface(node, x, y, z, speed);
+        };
+    }
+
+    private boolean steerSurface(SurfaceNode node, double x, double y, double z, double speed) {
+        face = node.face();
+
+        if (node.move() == SurfaceMove.SLIDE) {
+            skipAhead(x, y, z);
+            node = current();
+        }
+
+        if (grid.cell(node.x(), node.y(), node.z()) == SurfaceGrid.FLUID && face == SurfaceFace.DOWN) {
+            return steerSwim(node, x, y, z, speed);
+        }
+
+        aimAtSurface(node);
+        motion = canWalkTo(x, y, z, node) ? Motion.WALK : Motion.CLING;
+
+        var isCorner = node.move() == SurfaceMove.INNER_CORNER || node.move() == SurfaceMove.START || isCornerNext();
+        var tolerance = isCorner ? CORNER_TOLERANCE : Math.max(0.25D, speed * 0.5D);
+        var ignoreVertical = motion == Motion.WALK || face == SurfaceFace.DOWN;
+
+        if (distance(x, y, z, !ignoreVertical) <= tolerance) {
+            advance();
+            return true;
+        }
+
+        moveTowards(x, y, z, speed, motion == Motion.CLING);
+        return false;
+    }
+
+    private boolean steerStepUp(SurfaceNode node, double x, double y, double z, double speed) {
+        face = SurfaceFace.DOWN;
+        motion = Motion.WALK;
+        aimAtSurface(node);
+
+        if (distance(x, y, z, false) <= Math.max(0.25D, speed * 0.5D) && y > node.y()) {
+            advance();
+            return true;
+        }
+
+        moveTowards(x, y, z, speed, false);
+        return false;
+    }
+
+    private boolean steerOuterCorner(SurfaceNode node, double x, double y, double z, double speed) {
+        var previous = path.get(index - 1);
+        var edgeX = node.x() - SurfaceFace.stepX(previous.face());
+        var edgeY = node.y() - SurfaceFace.stepY(previous.face());
+        var edgeZ = node.z() - SurfaceFace.stepZ(previous.face());
+
+        if (!roundingCorner) {
+            face = previous.face();
+            motion = Motion.CLING;
+            aim(edgeX, edgeY, edgeZ, previous.face());
+
+            if (node.face() == SurfaceFace.DOWN) {
+                liftOntoRaisedFloor(node.x(), node.y(), node.z());
+            }
+
+            if (distance(x, y, z, true) > CORNER_TOLERANCE) {
+                moveTowards(x, y, z, speed, false);
+                return false;
+            }
+
+            roundingCorner = true;
+            closest = Double.MAX_VALUE;
+        }
+
+        face = node.face();
+        motion = Motion.CLING;
+        aimAtSurface(node);
+
+        if (distance(x, y, z, true) <= CORNER_TOLERANCE) {
+            advance();
+            return true;
+        }
+
+        moveTowards(x, y, z, speed, false);
+        return false;
+    }
+
+    private boolean steerFall(SurfaceNode node, double x, double y, double z, boolean onGround, double speed) {
+        targetX = node.centerX();
+        targetY = node.y() + cubeHalf;
+        targetZ = node.centerZ();
+
+        if (!leftLedge) {
+            if (distance(x, y, z, false) > CORNER_TOLERANCE && y - targetY > 0.5D) {
+                face = path.get(index - 1).face();
+                targetY = y;
+                motion = face == SurfaceFace.DOWN && hasHeadroom(x, y, z) ? Motion.WALK : Motion.CLING;
+                moveTowards(x, y, z, speed, false);
+                return false;
+            }
+
+            leftLedge = true;
+        }
+
+        face = SurfaceFace.DOWN;
+        motion = Motion.AIR;
+
+        if (
+            y - targetY < LANDING_HEIGHT && (onGround || grid.cell(node.x(), node.y(), node.z()) == SurfaceGrid.FLUID)
+        ) {
+            advance();
+            return true;
+        }
+
+        velocityX = clamp(targetX - x, speed * 0.5D);
+        velocityZ = clamp(targetZ - z, speed * 0.5D);
+        return false;
+    }
+
+    private boolean steerSwim(SurfaceNode node, double x, double y, double z, double speed) {
+        face = SurfaceFace.DOWN;
+        motion = Motion.SWIM;
+        targetX = node.centerX();
+        targetY = node.centerY();
+        targetZ = node.centerZ();
+
+        if (distance(x, y, z, true) <= 0.35D) {
+            advance();
+            return true;
+        }
+
+        moveTowards(x, y, z, speed * 0.7D, false);
+        return false;
+    }
+
+    private void aimAtSurface(SurfaceNode node) {
+        aim(node.x(), node.y(), node.z(), node.face());
+    }
+
+    private void aim(int x, int y, int z, int towards) {
+        var reach = 0.5D - cubeHalf - SURFACE_GAP;
+        targetX = x + 0.5D + SurfaceFace.stepX(towards) * reach;
+        targetY = y + 0.5D + SurfaceFace.stepY(towards) * reach;
+        targetZ = z + 0.5D + SurfaceFace.stepZ(towards) * reach;
+        liftOntoRaisedFloor(x, y, z);
+    }
+
+    private void liftOntoRaisedFloor(int x, int y, int z) {
+        if (grid.cell(x, y, z) == SurfaceGrid.RAISED_FLOOR) {
+            var height = grid.isPassable(x, y + 1, z) ? RAISED_HEIGHT : FLUSH_HEIGHT;
+            targetY = Math.max(targetY, y + height + cubeHalf + SURFACE_GAP);
+        }
+    }
+
+    private void moveTowards(double x, double y, double z, double speed, boolean adhere) {
+        var dx = targetX - x;
+        var dy = targetY - y;
+        var dz = targetZ - z;
+
+        if (motion == Motion.WALK || adhere && face == SurfaceFace.DOWN) {
+            dy = 0.0D;
+        }
+
+        var distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (distance > 1.0E-5D) {
+            var scale = Math.min(speed, distance) / distance;
+            velocityX = dx * scale;
+            velocityY = dy * scale;
+            velocityZ = dz * scale;
+        }
+
+        if (adhere) {
+            var pull = face == SurfaceFace.DOWN ? MAX_STEP_DOWN : ADHESION;
+            velocityX += SurfaceFace.stepX(face) * pull;
+            velocityY += SurfaceFace.stepY(face) * pull;
+            velocityZ += SurfaceFace.stepZ(face) * pull;
+        }
+    }
+
+    private boolean canWalkTo(double x, double y, double z, SurfaceNode node) {
+        return node.face() == SurfaceFace.DOWN && hasHeadroom(x, Math.min(y, node.centerY()), z);
+    }
+
+    private boolean hasHeadroom(double x, double y, double z) {
+        var dx = targetX - x;
+        var dz = targetZ - z;
+        var steps = Math.max(1, (int) Math.ceil(Math.sqrt(dx * dx + dz * dz) / SAMPLE_SPACING));
+        var cellY = floor(y);
+        var half = walkHalf - 0.02D;
+
+        for (var i = 0; i <= steps; i++) {
+            var sampleX = x + dx * i / steps;
+            var sampleZ = z + dz * i / steps;
+
+            for (var cellX = floor(sampleX - half); cellX <= floor(sampleX + half); cellX++) {
+                for (var cellZ = floor(sampleZ - half); cellZ <= floor(sampleZ + half); cellZ++) {
+                    if (grid.isPassable(cellX, cellY, cellZ) && !grid.canStand(cellX, cellY, cellZ, bodyHeight)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isCornerNext() {
+        return index + 1 < path.size() && path.get(index + 1).move() != SurfaceMove.SLIDE;
+    }
+
+    private void advance() {
+        index++;
+        roundingCorner = false;
+        leftLedge = false;
+        airTicks = 0;
+        stuckTicks = 0;
+        closest = Double.MAX_VALUE;
+    }
+
+    private void skipAhead(double x, double y, double z) {
+        var from = current();
+        var upright = grid.canStand(from.x(), from.y(), from.z(), bodyHeight);
+        var limit = Math.min(path.size() - 1, index + MAX_SHORTCUT);
+        var furthest = index;
+
+        for (var candidate = index + 1; candidate <= limit; candidate++) {
+            var node = path.get(candidate);
+
+            if (node.move() != SurfaceMove.SLIDE || node.face() != from.face()) {
+                break;
+            }
+
+            if (from.face() == SurfaceFace.DOWN && node.y() != from.y()) {
+                break;
+            }
+
+            if (isClear(x, y, z, node, upright)) {
+                furthest = candidate;
+            }
+        }
+
+        if (furthest != index) {
+            index = furthest;
+            stuckTicks = 0;
+            closest = Double.MAX_VALUE;
+        }
+    }
+
+    private boolean isClear(double x, double y, double z, SurfaceNode node, boolean upright) {
+        aimAtSurface(node);
+
+        var dx = targetX - x;
+        var dy = targetY - y;
+        var dz = targetZ - z;
+        var steps = Math.max(1, (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / SAMPLE_SPACING));
+        var half = (upright ? walkHalf : cubeHalf) + 0.02D;
+
+        for (var i = 0; i <= steps; i++) {
+            var progress = i / (double) steps;
+
+            if (!isFootprintClear(x + dx * progress, y + dy * progress, z + dz * progress, node, half, upright)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isFootprintClear(
+        double x,
+        double y,
+        double z,
+        SurfaceNode node,
+        double half,
+        boolean upright
+    ) {
+        for (var first = -1; first <= 1; first += 2) {
+            for (var second = -1; second <= 1; second += 2) {
+                var cellX = node.x();
+                var cellY = node.y();
+                var cellZ = node.z();
+
+                switch (node.face() >> 1) {
+                    case 0 -> {
+                        cellX = floor(x + first * half);
+                        cellZ = floor(z + second * half);
+                    }
+                    case 1 -> {
+                        cellX = floor(x + first * half);
+                        cellY = floor(y + second * half);
+                    }
+                    default -> {
+                        cellY = floor(y + first * half);
+                        cellZ = floor(z + second * half);
+                    }
+                }
+
+                if (
+                    !grid.canAttach(cellX, cellY, cellZ, node.face())
+                        || grid.cell(cellX, cellY, cellZ) == SurfaceGrid.FLUID
+                        || upright && !grid.canStand(cellX, cellY, cellZ, bodyHeight)
+                ) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static int floor(double value) {
+        return (int) Math.floor(value);
+    }
+
+    private static double clamp(double value, double limit) {
+        return Math.max(-limit, Math.min(limit, value));
+    }
+}

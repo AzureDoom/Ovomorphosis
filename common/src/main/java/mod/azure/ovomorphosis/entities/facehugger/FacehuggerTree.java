@@ -43,8 +43,7 @@ public class FacehuggerTree {
         var moveToDestination = new MoveToDestinationAction<FacehuggerEntity, AiGoalType>(
             0.6D,
             0.32D,
-            10,
-            true
+            10
         );
 
         var leapAndAttach = new LeapAndAttachAction<FacehuggerEntity, AiGoalType>();
@@ -96,7 +95,11 @@ public class FacehuggerTree {
                     if (target != null && target.isAlive()) {
                         var distSq = facehugger.distanceToSqr(target);
 
-                        if (distSq <= 1.25 * 1.25 || (!facehugger.onGround() && distSq <= 4.0 * 4.0)) {
+                        var isLeaping = !facehugger.onGround() && !facehugger.isClinging();
+                        var canLeapFromWall = facehugger.isOffFloor()
+                            && TargetingUtils.hasMeleeLineOfSight(facehugger, target);
+
+                        if (distSq <= 1.25 * 1.25 || (isLeaping || canLeapFromWall) && distSq <= 4.0 * 4.0) {
                             yield BehaviorResult.run(leapAndAttach, 30);
                         }
                         blackboard.set(CommonBlackboardKeys.DESTINATION, target.blockPosition());
