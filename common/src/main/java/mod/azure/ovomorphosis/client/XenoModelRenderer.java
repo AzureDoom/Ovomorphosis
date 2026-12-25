@@ -1,18 +1,17 @@
 package mod.azure.ovomorphosis.client;
 
-import com.azure.azurecortex.navigation.crawl.CrawlCapability;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mod.azure.azurelib.render.AzLayerRenderer;
 import mod.azure.azurelib.render.AzRendererPipeline;
 import mod.azure.azurelib.render.entity.AzEntityModelRenderer;
 import mod.azure.azurelib.render.entity.AzEntityRendererPipeline;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.util.UUID;
+
+import mod.azure.ovomorphosis.client.pose.SurfaceModelSpace;
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 @SuppressWarnings("unused")
 public class XenoModelRenderer<T extends LivingEntity> extends AzEntityModelRenderer<T> {
@@ -40,118 +39,18 @@ public class XenoModelRenderer<T extends LivingEntity> extends AzEntityModelRend
         float partialTick,
         float nativeScale
     ) {
-        // if (animatable instanceof CrawlCapability wallCrawler) {
-        // var shouldApplyClimb = wallCrawler.isWallCrawling()
-        // || wallCrawler.getWallCrawlGraceTicks() > 2;
-        //
-        // if (shouldApplyClimb) {
-        // applyClimbingRotations(animatable, wallCrawler, poseStack, partialTick);
-        // return;
-        // }
-        // }
+        if (animatable instanceof AbstractAlienEntity alien && !alien.isPassenger()) {
+            var orientation = alien.getSurfaceOrientation();
+
+            if (orientation.isActive(alien.isClinging())) {
+                poseStack.translate(0.0F, SurfaceModelSpace.PIVOT_HEIGHT, 0.0F);
+                poseStack.mulPose(orientation.interpolate(partialTick, new Quaternionf()));
+                poseStack.translate(0.0F, -SurfaceModelSpace.PIVOT_HEIGHT, 0.0F);
+                super.applyRotations(animatable, poseStack, ageInTicks, 0.0F, partialTick, nativeScale);
+                return;
+            }
+        }
 
         super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
-    }
-
-    // TODO: Update for crawling animations + new system
-    private static void applyClimbingRotations(
-        LivingEntity entity,
-        CrawlCapability wallCrawler,
-        PoseStack poseStack,
-        float partialTick
-    ) {
-        var forward = lerpVec(
-            wallCrawler.getOldCrawlForward(),
-            wallCrawler.getCrawlForward(),
-            partialTick
-        ).scale(-1.0D);
-
-        var up = lerpVec(
-            wallCrawler.getOldCrawlUp(),
-            wallCrawler.getCrawlUp(),
-            partialTick
-        );
-
-        if (forward.lengthSqr() < 0.0001D) {
-            forward = new Vec3(0.0D, 0.0D, -1.0D);
-        }
-
-        if (up.lengthSqr() < 0.0001D) {
-            up = new Vec3(0.0D, 1.0D, 0.0D);
-        }
-
-        forward = forward.normalize();
-        up = up.normalize();
-
-        poseStack.rotateAround(
-            quaternionFromDirection(forward, up),
-            0.0F,
-            entity.getBbHeight() / 2.0F,
-            0.0F
-        );
-
-        var distToBlock = Mth.lerp(
-            partialTick,
-            (float) wallCrawler.getOldCrawlDistFromBlock(),
-            (float) wallCrawler.getCrawlDistFromBlock()
-        );
-
-        poseStack.translate(0.0D, -distToBlock * 0.25D, 0.0D);
-    }
-
-    private static Vec3 lerpVec(Vec3 oldValue, Vec3 newValue, float partialTick) {
-        return oldValue.lerp(newValue, partialTick);
-    }
-
-    private static Matrix4f rotationMatrixFromDirection(Vec3 forward, Vec3 up) {
-        var xAxis = up.cross(forward);
-
-        if (xAxis.lengthSqr() < 0.0001D) {
-            return new Matrix4f();
-        }
-
-        xAxis = xAxis.normalize();
-
-        var yAxis = forward.cross(xAxis);
-
-        if (yAxis.lengthSqr() < 0.0001D) {
-            return new Matrix4f();
-        }
-
-        yAxis = yAxis.normalize();
-
-        var zAxis = xAxis.cross(yAxis);
-
-        if (zAxis.lengthSqr() < 0.0001D) {
-            return new Matrix4f();
-        }
-
-        zAxis = zAxis.normalize();
-
-        return new Matrix4f(
-            (float) xAxis.x,
-            (float) xAxis.y,
-            (float) xAxis.z,
-            0.0F,
-
-            (float) yAxis.x,
-            (float) yAxis.y,
-            (float) yAxis.z,
-            0.0F,
-
-            (float) zAxis.x,
-            (float) zAxis.y,
-            (float) zAxis.z,
-            0.0F,
-
-            0.0F,
-            0.0F,
-            0.0F,
-            1.0F
-        );
-    }
-
-    private static Quaternionf quaternionFromDirection(Vec3 forward, Vec3 up) {
-        return rotationMatrixFromDirection(forward, up).getNormalizedRotation(new Quaternionf());
     }
 }

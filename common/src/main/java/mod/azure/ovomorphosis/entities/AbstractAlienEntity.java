@@ -1,12 +1,10 @@
 package mod.azure.ovomorphosis.entities;
 
 import com.azure.azurecortex.api.navigation.MovementCapability;
-import com.azure.azurecortex.navigation.crawl.CrawlCapability;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
-import com.azure.azurecortex.navigation.crawl.CrawlState;
 import mod.azure.azurelib.compat.morph.AzMorphable;
 import mod.azure.azurelib.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -16,8 +14,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,58 +28,47 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.MobUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
-public abstract class AbstractAlienEntity extends PathfinderMob implements MovementCapability, CrawlCapability, AzMorphable {
+public abstract class AbstractAlienEntity extends PathfinderMob implements MovementCapability, AzMorphable {
 
     public MoveAnalysis moveAnalysis;
 
-    private static final EntityDataAccessor<Boolean> DATA_WALL_CRAWLING =
+    private static final float CRAWL_SIZE = 0.8F;
+
+    private static final double TRAVEL_SPEED_SMOOTHING = 0.4D;
+
+    private static final EntityDataAccessor<Boolean> DATA_CLINGING =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
 
-    private static final EntityDataAccessor<Float> DATA_CRAWL_FORWARD_X =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_COMPACT =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
 
-    private static final EntityDataAccessor<Float> DATA_CRAWL_FORWARD_Y =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Direction> DATA_ATTACH_FACE =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.DIRECTION);
 
-    private static final EntityDataAccessor<Float> DATA_CRAWL_FORWARD_Z =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
-
-    private static final EntityDataAccessor<Float> DATA_CRAWL_UP_X =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
-
-    private static final EntityDataAccessor<Float> DATA_CRAWL_UP_Y =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
-
-    private static final EntityDataAccessor<Float> DATA_CRAWL_UP_Z =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
-
-    private static final EntityDataAccessor<Float> DATA_CRAWL_DIST_FROM_BLOCK =
-        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Vector3f> DATA_CRAWL_FORWARD =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.VECTOR3);
 
     protected static final EntityDataAccessor<Float> FIRE_TOLERANCE_NBT =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
 
-    protected final CrawlState crawlState = new CrawlState(
-        this,
-        DATA_WALL_CRAWLING,
-        DATA_CRAWL_FORWARD_X,
-        DATA_CRAWL_FORWARD_Y,
-        DATA_CRAWL_FORWARD_Z,
-        DATA_CRAWL_UP_X,
-        DATA_CRAWL_UP_Y,
-        DATA_CRAWL_UP_Z,
-        DATA_CRAWL_DIST_FROM_BLOCK
-    );
+    private final SurfaceOrientation surfaceOrientation = new SurfaceOrientation();
+
+    private @Nullable SurfaceNavigator surfaceNavigator;
+
+    private double travelSpeed;
 
     protected ClientAnimState currentClientAnim = null;
 
@@ -100,6 +90,9 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     @Override
     public float maxUpStep() {
+        if (this.isClinging()) {
+            return this.getAttachFace() == Direction.DOWN ? 0.6F : 0.0F;
+        }
         return 1.25F;
     }
 
@@ -107,17 +100,10 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     protected void defineSynchedData() {
         super.defineSynchedData();
 
-        this.entityData.define(DATA_WALL_CRAWLING, false);
-
-        this.entityData.define(DATA_CRAWL_FORWARD_X, 0.0F);
-        this.entityData.define(DATA_CRAWL_FORWARD_Y, 0.0F);
-        this.entityData.define(DATA_CRAWL_FORWARD_Z, 1.0F);
-
-        this.entityData.define(DATA_CRAWL_UP_X, 0.0F);
-        this.entityData.define(DATA_CRAWL_UP_Y, 1.0F);
-        this.entityData.define(DATA_CRAWL_UP_Z, 0.0F);
-
-        this.entityData.define(DATA_CRAWL_DIST_FROM_BLOCK, 0.0F);
+        this.entityData.define(DATA_CLINGING, false);
+        this.entityData.define(DATA_COMPACT, false);
+        this.entityData.define(DATA_ATTACH_FACE, Direction.DOWN);
+        this.entityData.define(DATA_CRAWL_FORWARD, new Vector3f(0.0F, 0.0F, 1.0F));
         this.entityData.define(FIRE_TOLERANCE_NBT, 0.0F);
     }
 
@@ -153,59 +139,151 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         return type.is(ModTags.DANGER_ENTITIES);
     }
 
-    @Override
-    public boolean isWallCrawling() {
-        return crawlState.isWallCrawling();
+    public boolean canClimbSurfaces() {
+        return false;
+    }
+
+    public @Nullable SurfaceNavigator getSurfaceNavigator() {
+        if (surfaceNavigator == null && this.canClimbSurfaces() && !this.level().isClientSide()) {
+            surfaceNavigator = new SurfaceNavigator(this);
+        }
+
+        return surfaceNavigator;
+    }
+
+    public SurfaceOrientation getSurfaceOrientation() {
+        return surfaceOrientation;
+    }
+
+    public boolean isClinging() {
+        return entityData.get(DATA_CLINGING);
+    }
+
+    public boolean isOffFloor() {
+        return this.isClinging() && this.getAttachFace() != Direction.DOWN;
+    }
+
+    public boolean isCompact() {
+        return entityData.get(DATA_COMPACT);
+    }
+
+    public boolean isInAirBetweenSurfaces() {
+        return !this.onGround() && !this.isClinging() && !this.isInWater();
+    }
+
+    public Direction getAttachFace() {
+        return entityData.get(DATA_ATTACH_FACE);
+    }
+
+    public Vector3f getCrawlForward() {
+        return entityData.get(DATA_CRAWL_FORWARD);
+    }
+
+    public void setCrawlForward(Vec3 forward) {
+        var current = this.getCrawlForward();
+
+        if (current.dot((float) forward.x, (float) forward.y, (float) forward.z) < 0.995F) {
+            entityData.set(DATA_CRAWL_FORWARD, forward.toVector3f());
+        }
+    }
+
+    public void setClinging(boolean clinging, Direction attach) {
+        entityData.set(DATA_CLINGING, clinging);
+        entityData.set(DATA_ATTACH_FACE, attach);
+
+        if (clinging) {
+            this.setCompact(true);
+            this.resetFallDistance();
+        }
+    }
+
+    public void setCompact(boolean compact) {
+        if (this.isCompact() != compact) {
+            entityData.set(DATA_COMPACT, compact);
+            this.refreshDimensions();
+        }
+    }
+
+    public double getCrawlHalf() {
+        return this.getCrawlSize() * 0.5D;
+    }
+
+    public float getBodyScale() {
+        return this.getScale();
+    }
+
+    public EntityDimensions getUprightDimensions() {
+        return super.getDimensions(Pose.STANDING).scale(this.getBodyScale() / this.getScale());
+    }
+
+    private float getCrawlSize() {
+        return Math.min(CRAWL_SIZE, super.getDimensions(Pose.STANDING).width) * this.getBodyScale() / this.getScale();
     }
 
     @Override
-    public void setWallCrawling(boolean crawling) {
-        crawlState.setWallCrawling(crawling);
+    public @NotNull EntityDimensions getDimensions(@NotNull Pose pose) {
+        var upright = super.getDimensions(pose);
+
+        if (!this.isCompact()) {
+            return upright;
+        }
+
+        var size = Math.min(CRAWL_SIZE, upright.width);
+        return EntityDimensions.scalable(size, size);
     }
 
     @Override
-    public int getWallCrawlGraceTicks() {
-        return crawlState.getWallCrawlGraceTicks();
+    public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+
+        if (DATA_COMPACT.equals(key) && this.level().isClientSide()) {
+            this.refreshDimensions();
+        }
     }
 
     @Override
-    public void setWallCrawlGraceTicks(int ticks) {
-        crawlState.setWallCrawlGraceTicks(ticks);
+    public void push(double x, double y, double z) {
+        if (!this.isOffFloor()) {
+            super.push(x, y, z);
+        }
     }
 
     @Override
-    public Vec3 getCrawlForward() {
-        return crawlState.getCrawlForward();
+    public void travel(@NotNull Vec3 movement) {
+        if (!this.isClinging()) {
+            super.travel(movement);
+            return;
+        }
+
+        if (this.isControlledByLocalInstance()) {
+            this.move(MoverType.SELF, this.getDeltaMovement());
+            this.setDeltaMovement(Vec3.ZERO);
+            this.resetFallDistance();
+        }
+
+        this.calculateEntityAnimation(false);
     }
 
-    @Override
-    public Vec3 getOldCrawlForward() {
-        return crawlState.getOldCrawlForward();
+    public double getTravelSpeed() {
+        return travelSpeed;
     }
 
-    @Override
-    public Vec3 getCrawlUp() {
-        return crawlState.getCrawlUp();
+    public double getMaxCrawlSpeed() {
+        return Double.MAX_VALUE;
     }
 
-    @Override
-    public Vec3 getOldCrawlUp() {
-        return crawlState.getOldCrawlUp();
+    private void updateTravelSpeed() {
+        var moved = this.position().subtract(this.xOld, this.yOld, this.zOld);
+        var distance = this.isClinging() ? moved.length() : moved.horizontalDistance();
+        travelSpeed += (distance - travelSpeed) * TRAVEL_SPEED_SMOOTHING;
     }
 
-    @Override
-    public double getCrawlDistFromBlock() {
-        return crawlState.getCrawlDistFromBlock();
-    }
+    protected void tickSurfaceNavigation() {
+        var navigator = this.getSurfaceNavigator();
 
-    @Override
-    public double getOldCrawlDistFromBlock() {
-        return crawlState.getOldCrawlDistFromBlock();
-    }
-
-    @Override
-    public void setCrawlOrientation(Vec3 forward, Vec3 up, double distFromBlock) {
-        crawlState.setCrawlOrientation(forward, up, distFromBlock);
+        if (navigator != null) {
+            navigator.afterBrainTick();
+        }
     }
 
     @Override
@@ -213,8 +291,16 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         super.tick();
         this.setAirSupply(this.getMaxAirSupply());
 
-        crawlState.tick();
-        CrawlController.updateWallCrawlingPhysics(this);
+        if (this.level().isClientSide()) {
+            updateTravelSpeed();
+            surfaceOrientation.tick(
+                this.isClinging(),
+                this.getAttachFace(),
+                this.getCrawlForward(),
+                this.yBodyRot,
+                this.position().distanceTo(new Vec3(this.xOld, this.yOld, this.zOld))
+            );
+        }
 
         if (isInWater() || isInLava()) {
             setSwimming(true);
@@ -261,7 +347,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     }
 
     private void tickSuffocationEscape(ServerLevel level) {
-        if (this.isNoAi() || this.noPhysics || !this.isAlive()) {
+        if (this.isNoAi() || this.noPhysics || !this.isAlive() || this.isClinging()) {
             suffocationTicks = 0;
             return;
         }
@@ -386,10 +472,14 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         return super.causeFallDamage(fallDistance, multiplier, source);
     }
 
+    protected int getDeathDuration() {
+        return 40;
+    }
+
     @Override
     protected void tickDeath() {
         ++this.deathTime;
-        if (this.deathTime >= 40 && !this.level().isClientSide() && !this.isRemoved()) {
+        if (this.deathTime >= getDeathDuration() && !this.level().isClientSide() && !this.isRemoved()) {
             this.level().broadcastEntityEvent(this, (byte) 60);
             this.dropExperience();
             this.remove(RemovalReason.KILLED);

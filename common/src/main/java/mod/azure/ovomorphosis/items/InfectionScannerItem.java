@@ -281,8 +281,8 @@ public class InfectionScannerItem extends Item {
     }
 
     /**
-     * Applies one point of durability. The break event is attributed to whichever hand actually holds it, and if it's in
-     * neither hand, only the break sound is played.
+     * Applies one point of durability. The break event is attributed to whichever hand actually holds it, and if it's
+     * in neither hand, only the break sound is played.
      * <p>
      * The entity-based {@code hurtAndBreak} already skips creative players, shrinks the stack and awards the
      * item-broken stat.

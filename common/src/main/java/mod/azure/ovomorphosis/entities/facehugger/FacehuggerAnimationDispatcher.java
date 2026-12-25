@@ -43,11 +43,20 @@ public class FacehuggerAnimationDispatcher {
         AzPlayBehaviors.LOOP
     );
 
-    private final AzCommand windUpCommand = AzCommand.create(
-        CommonStrings.BASE_CONTROLLER,
-        "windup",
-        AzPlayBehaviors.PLAY_ONCE
-    );
+    private final AzCommand windUpCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "windup",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.HOLD_ON_LAST_FRAME)
+                    .withTransitionLength(1.0F)
+            )
+        )
+        .build();
+
+    private final AzCommand stopWindUpCommand = AzCommand.controllerBuilder()
+        .cancel(CommonStrings.BASE_CONTROLLER)
+        .build();
 
     private final AzCommand faceHugCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
@@ -91,5 +100,9 @@ public class FacehuggerAnimationDispatcher {
 
     public void serverWindUp() {
         windUpCommand.sendForEntity(facehugger);
+    }
+
+    public void serverStopWindUp() {
+        stopWindUpCommand.sendForEntity(facehugger);
     }
 }

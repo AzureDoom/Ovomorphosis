@@ -6,29 +6,23 @@ import com.azure.azurecortex.api.action.ActionStatus;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
-import com.azure.azurecortex.navigation.astar.IncrementalPathSession;
-import com.azure.azurecortex.navigation.astar.PathNodeCache;
-import com.azure.azurecortex.navigation.crawl.CrawlTraversalEvaluator;
-import com.azure.azurecortex.navigation.movement.MovementController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.function.Consumer;
 
-import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceRouteStyle;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.level.ResinWebRegistry;
 import mod.azure.ovomorphosis.registry.BlockRegistry;
 
-public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
+public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements Action<E, G> {
 
     /**
      * Ticks without meaningful positional displacement (despite an active path) before the action gives up and drops
@@ -62,17 +56,9 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
 
     private final Consumer<E> onStartCallback;
 
-    private final Consumer<E> onDepositCallback;
+    private final Consumer<E> onStopCallback;
 
     private BlockPos webTarget = null;
-
-    private List<BlockPos> path = Collections.emptyList();
-
-    private int pathIndex = 0;
-
-    private int repathCooldown = 0;
-
-    private final int[] steerBias = { 0 };
 
     private int revalidateCooldown = 0;
 
@@ -91,55 +77,20 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
     /** Set by {@link #navigate} when the repath attempt taken this tick came back empty. */
     private boolean pathAttemptFailedThisTick = false;
 
-    /**
-     * The in-progress incremental search toward {@link #webTarget}, or {@code null} when none is running. See
-     * {@link IncrementalPathSession} and {@code OvomorphosisConfig#enableIncrementalPathfinding}. Unlike
-     * {@code MoveToTargetAction}/{@code MoveToDestinationAction} this action has no fallback tiers to chain (the
-     * original synchronous call here was always a single {@code CrawlingCustomAStar.findPath}, with pathfinding failure
-     * handled entirely via {@link #pathFailureCount}), so a single {@link IncrementalPathSession} suffices — no
-     * {@code PhasedPathSession} is needed.
-     */
-    private IncrementalPathSession pathSession = null;
-
-    /** The start/{@link #webTarget} {@link #pathSession} was created for, used to detect staleness. */
-    private BlockPos pathSessionStart = null;
-
-    private BlockPos pathSessionGoal = null;
-
-    /** Ticks {@link #pathSession} has been running; a safety valve so a pathological search can't run forever. */
-    private int pathSessionAgeTicks = 0;
-
-    /** A {@link PathNodeCache} dedicated to {@link #pathSession}'s lifetime; cleared only when a new one starts. */
-    private final PathNodeCache sessionCache = new PathNodeCache();
-
-    /** If the mob moved further than this (blocks, squared) since {@link #pathSession} started, restart it. */
-    private static final double PATH_SESSION_START_DRIFT_SQ = 3.0D * 3.0D;
-
-    /**
-     * If {@link #webTarget} moved further than this (blocks, squared) since {@link #pathSession} started, restart it.
-     */
-    private static final double PATH_SESSION_GOAL_DRIFT_SQ = 4.0D * 4.0D;
-
-    /** Hard cap on how many ticks a single incremental session may run before it is abandoned and restarted. */
-    private static final int PATH_SESSION_MAX_AGE_TICKS = 100;
-
     public CarryToWebAction(
         int priority,
         Consumer<E> onStartCallback,
-        Consumer<E> onDepositCallback
+        Consumer<E> onStopCallback
     ) {
         this.priority = priority;
         this.onStartCallback = onStartCallback;
-        this.onDepositCallback = onDepositCallback;
+        this.onStopCallback = onStopCallback;
     }
 
     @Override
     public void start(E mob, Blackboard blackboard, CooldownTracker cooldowns) {
         cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 1);
         webTarget = null;
-        path = Collections.emptyList();
-        pathIndex = 0;
-        repathCooldown = 0;
         revalidateCooldown = 0;
         lastPos = mob.position();
         stuckTicks = 0;
@@ -148,11 +99,6 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
         pathFailureCount = 0;
         ticksActive = 0;
         pathAttemptFailedThisTick = false;
-        pathSession = null;
-        pathSessionStart = null;
-        pathSessionGoal = null;
-        pathSessionAgeTicks = 0;
-        sessionCache.clear();
 
         syncMemoryFromRegistry(mob, blackboard, cooldowns);
         webTarget = resolveWebTarget(mob, blackboard);
@@ -179,15 +125,11 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
                 dropPassengerSafely(mob, victim);
                 return ActionOutcome.failed(PlanFailureReason.FAILED_MISSING_INFRASTRUCTURE);
             }
-            path = Collections.emptyList();
             lastDistSqToWeb = Double.MAX_VALUE;
-            pathSession = null;
         } else if (revalidateCooldown <= 0) {
             var chunkLoaded = mob.level().isLoaded(webTarget);
             if (chunkLoaded && !mob.level().getBlockState(webTarget).is(BlockRegistry.RESIN_WEB_CROSS.get())) {
                 webTarget = null;
-                path = Collections.emptyList();
-                pathSession = null;
 
                 webTarget = resolveWebTarget(mob, blackboard);
                 if (webTarget == null) {
@@ -241,7 +183,10 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
 
         pathAttemptFailedThisTick = false;
         navigate(mob);
-        faceToward(mob, webVec);
+
+        if (!mob.isClinging() && navigatorIsIdle(mob)) {
+            faceToward(mob, webVec);
+        }
 
         if (pathAttemptFailedThisTick) {
             return ActionOutcome.blocked(PlanFailureReason.FAILED_NO_PATH, mob.blockPosition());
@@ -255,6 +200,12 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
 
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
+        onStopCallback.accept(mob);
+
+        if (mob.getSurfaceNavigator() != null) {
+            mob.getSurfaceNavigator().stop();
+        }
+
         if (reason == ActionStatus.INTERRUPTED || reason == ActionStatus.FAILURE) {
             var victim = blackboard.get(CommonBlackboardKeys.TARGET);
             if (victim != null && victim.isPassenger() && victim.getVehicle() == mob) {
@@ -378,92 +329,29 @@ public final class CarryToWebAction<E extends Mob, G> implements Action<E, G> {
         mob.setTarget(null);
 
         cooldowns.set(AiKeys.CARRY_COOLDOWN, 200);
+    }
 
-        onDepositCallback.accept(mob);
+    private boolean navigatorIsIdle(E mob) {
+        var navigator = mob.getSurfaceNavigator();
+        return navigator == null || navigator.remainingNodes() == 0;
     }
 
     private void navigate(E mob) {
-        if (repathCooldown > 0) {
-            repathCooldown--;
-        }
+        var navigator = mob.getSurfaceNavigator();
 
-        if (repathCooldown <= 0 || path.isEmpty() || pathIndex >= path.size()) {
-            final var searchStart = mob.blockPosition();
-            final var searchGoal = webTarget;
-
-            List<BlockPos> newPath;
-
-            if (CommonMod.getConfig().enableIncrementalPathfinding) {
-                var stale = pathSession != null
-                    && (pathSessionStart.distSqr(searchStart) > PATH_SESSION_START_DRIFT_SQ
-                        || pathSessionGoal.distSqr(searchGoal) > PATH_SESSION_GOAL_DRIFT_SQ
-                        || pathSessionAgeTicks > PATH_SESSION_MAX_AGE_TICKS);
-
-                if (pathSession == null || stale) {
-                    sessionCache.clear();
-                    pathSession = IncrementalPathSession.crawling(mob, searchStart, searchGoal, 1024, 2, sessionCache);
-                    pathSessionStart = searchStart;
-                    pathSessionGoal = searchGoal;
-                    pathSessionAgeTicks = 0;
-                }
-
-                pathSessionAgeTicks++;
-                var status = pathSession.step(CommonMod.getConfig().incrementalPathfindingNodeBudget);
-
-                newPath = switch (status) {
-                    case RUNNING -> null;
-                    case DONE -> pathSession.result();
-                    case FAILED -> Collections.emptyList();
-                };
-
-                if (status != IncrementalPathSession.Status.RUNNING) {
-                    pathSession = null;
-                }
-            } else {
-                newPath = CrawlTraversalEvaluator.INSTANCE.findPath(mob, searchStart, searchGoal, 1024, 2);
-            }
-
-            if (newPath != null) {
-                path = newPath;
-                pathIndex = path.size() > 1 ? 1 : 0;
-                repathCooldown = 15;
-
-                if (path.isEmpty()) {
-                    pathFailureCount++;
-                    pathAttemptFailedThisTick = true;
-                } else {
-                    pathFailureCount = 0;
-                }
-            }
-        }
-
-        while (
-            pathIndex < path.size()
-                && mob.position().distanceToSqr(Vec3.atBottomCenterOf(path.get(pathIndex))) < 1.2D
-        ) {
-            pathIndex++;
-        }
-
-        Vec3 direction;
-        if (pathIndex < path.size()) {
-            direction = Vec3.atBottomCenterOf(path.get(pathIndex)).subtract(mob.position());
-        } else {
-            repathCooldown = 0;
-            direction = Vec3.atBottomCenterOf(webTarget).subtract(mob.position());
-        }
-
-        var horizontal = new Vec3(direction.x, 0, direction.z);
-        if (horizontal.lengthSqr() < 0.0001D)
+        if (navigator == null) {
+            pathAttemptFailedThisTick = true;
+            pathFailureCount++;
             return;
+        }
 
-        var normalised = horizontal.normalize().scale(0.28D);
-        var movement = MovementController.steerAwayFromDangerEntities(mob, normalised);
-        var safe = MovementController.findSafeMovement(mob, movement, steerBias);
-
-        var toApply = safe.equals(Vec3.ZERO) ? normalised : safe;
-
-        mob.setDeltaMovement(toApply.x, mob.getDeltaMovement().y, toApply.z);
-        mob.hasImpulse = true;
+        switch (navigator.moveTo(webTarget, 1.0D, 0.28D, SurfaceRouteStyle.CARRYING)) {
+            case UNREACHABLE, STUCK -> {
+                pathAttemptFailedThisTick = true;
+                pathFailureCount++;
+            }
+            default -> {}
+        }
     }
 
     private void faceToward(E mob, Vec3 target) {

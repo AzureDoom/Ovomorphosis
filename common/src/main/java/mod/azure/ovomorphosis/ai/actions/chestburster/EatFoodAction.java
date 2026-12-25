@@ -34,7 +34,11 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
 
     private final int animationTicks;
 
+    private final int consumeTick;
+
     private final Consumer<ChestbursterEntity> eatAnimation;
+
+    private final Consumer<ChestbursterEntity> stopAnimation;
 
     private final int[] steerBias = { 0 };
 
@@ -56,14 +60,18 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
         double speed,
         int priority,
         int animationTicks,
-        Consumer<ChestbursterEntity> eatAnimation
+        int consumeTick,
+        Consumer<ChestbursterEntity> eatAnimation,
+        Consumer<ChestbursterEntity> stopAnimation
     ) {
         this.searchRange = searchRange;
         this.eatDistanceSqr = eatDistance * eatDistance;
         this.speed = speed;
         this.priority = priority;
         this.animationTicks = animationTicks;
+        this.consumeTick = consumeTick;
         this.eatAnimation = eatAnimation;
+        this.stopAnimation = stopAnimation;
     }
 
     @Override
@@ -111,7 +119,7 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
         mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
         mob.hasImpulse = true;
 
-        if (!this.consumed && this.eatTicks >= 20) {
+        if (!this.consumed && this.eatTicks >= consumeTick) {
             if (this.food != null && this.food.isAlive() && !this.food.getItem().isEmpty()) {
                 consumeOneFoodItem(mob, this.food);
                 if (this.food.getItem().is(ModTags.POTIONS)) {
@@ -134,6 +142,9 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
     public void stop(ChestbursterEntity mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
         mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
         mob.hasImpulse = true;
+        if (this.eatingStarted && reason != ActionStatus.SUCCESS) {
+            stopAnimation.accept(mob);
+        }
         this.food = null;
         this.eatTicks = 0;
         this.eatingStarted = false;

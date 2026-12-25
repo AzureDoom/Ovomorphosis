@@ -13,11 +13,53 @@ public class RunnerAnimationDispatcher {
         AzPlayBehaviors.LOOP
     );
 
-    private final AzCommand deathCommand = AzCommand.create(
-        CommonStrings.BASE_CONTROLLER,
-        CommonStrings.DEATH_ANIMATION_NAME,
-        AzPlayBehaviors.HOLD_ON_LAST_FRAME
+    private final AzCommand stopAttackCommand = AzCommand.controllerBuilder()
+        .cancel(CommonStrings.ATTACK_CONTROLLER)
+        .build();
+
+    private final AzCommand fadeInAttackCommand = AzCommand.controllerBuilder()
+        .setWeight(CommonStrings.ATTACK_CONTROLLER, 0.0F)
+        .fadeWeight(CommonStrings.ATTACK_CONTROLLER, 1.0F, 3.0F)
+        .build();
+
+    private final AzCommand fadeOutAttackCommand = AzCommand.controllerBuilder()
+        .fadeWeight(CommonStrings.ATTACK_CONTROLLER, 0.0F, 5.0F)
+        .build();
+
+    private final AzCommand deathCommand = AzCommand.compose(
+        stopAttackCommand,
+        AzCommand.create(
+            CommonStrings.BASE_CONTROLLER,
+            CommonStrings.DEATH_ANIMATION_NAME,
+            AzPlayBehaviors.HOLD_ON_LAST_FRAME
+        )
     );
+
+    private final AzCommand sleepCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "sleep",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(20.0F)
+            )
+        )
+        .build();
+
+    private final AzCommand crawlingCommand = AzCommand.create(
+        CommonStrings.BASE_CONTROLLER,
+        "crawling",
+        AzPlayBehaviors.LOOP
+    );
+
+    private final AzCommand crawlHoldCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "crawling",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.FREEZE_ON_FRAME).withFreezeTickOffset(1.0D)
+            )
+        )
+        .build();
 
     private final AzCommand swimCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
@@ -37,22 +79,32 @@ public class RunnerAnimationDispatcher {
         AzPlayBehaviors.LOOP
     );
 
-    private final AzCommand attackCommand = AzCommand.create(
-        CommonStrings.ATTACK_CONTROLLER,
-        CommonStrings.ATTACK_ANIMATION_NAME,
-        AzPlayBehaviors.PLAY_ONCE
+    private final AzCommand attackCommand = AzCommand.compose(
+        fadeInAttackCommand,
+        AzCommand.create(
+            CommonStrings.ATTACK_CONTROLLER,
+            CommonStrings.ATTACK_ANIMATION_NAME,
+            AzPlayBehaviors.PLAY_ONCE
+        )
     );
 
-    private final AzCommand tailCommand = AzCommand.create(
-        CommonStrings.ATTACK_CONTROLLER,
-        "tail_attack",
-        AzPlayBehaviors.PLAY_ONCE
+    private final AzCommand tailCommand = AzCommand.compose(
+        fadeInAttackCommand,
+        AzCommand.create(
+            CommonStrings.ATTACK_CONTROLLER,
+            "tail_attack",
+            AzPlayBehaviors.PLAY_ONCE
+        )
     );
 
-    private final AzCommand windUpCommand = AzCommand.create(
-        CommonStrings.ATTACK_CONTROLLER,
-        "windup",
-        AzPlayBehaviors.PLAY_ONCE
+    private final AzCommand windUpCommand = AzCommand.compose(
+        stopAttackCommand,
+        fadeInAttackCommand,
+        AzCommand.create(
+            CommonStrings.ATTACK_CONTROLLER,
+            "windup",
+            AzPlayBehaviors.HOLD_ON_LAST_FRAME
+        )
     );
 
     private final AzCommand inAirCommand = AzCommand.create(
@@ -81,6 +133,14 @@ public class RunnerAnimationDispatcher {
         deathCommand.sendForEntity(runner);
     }
 
+    public void clientCrawling() {
+        crawlingCommand.sendForEntity(runner);
+    }
+
+    public void clientCrawlHold() {
+        crawlHoldCommand.sendForEntity(runner);
+    }
+
     public void clientWalk() {
         walkCommand.sendForEntity(runner);
     }
@@ -93,8 +153,8 @@ public class RunnerAnimationDispatcher {
         swimCommand.sendForEntity(runner);
     }
 
-    public void clientInAir() {
-        inAirCommand.sendForEntity(runner);
+    public void clientSleep() {
+        sleepCommand.sendForEntity(runner);
     }
 
     public void clientChrysalispose() {
@@ -111,5 +171,13 @@ public class RunnerAnimationDispatcher {
 
     public void serverWindUp() {
         windUpCommand.sendForEntity(runner);
+    }
+
+    public void serverInAir() {
+        inAirCommand.sendForEntity(runner);
+    }
+
+    public void serverStopAttack() {
+        fadeOutAttackCommand.sendForEntity(runner);
     }
 }

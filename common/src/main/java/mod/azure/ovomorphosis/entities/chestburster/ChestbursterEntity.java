@@ -50,6 +50,8 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
         EntityDataSerializers.FLOAT
     );
 
+    private static final double RUN_SPEED = 0.14D;
+
     private final CortexRuntime<ChestbursterEntity, AiGoalType> brainRuntime;
 
     public final ChestbursterAnimationDispatcher animationDispatcher;
@@ -61,8 +63,10 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
         0.5,
         0.22,
         15,
-        28,
-        mob -> mob.animationDispatcher.serverEating()
+        85,
+        65,
+        mob -> mob.animationDispatcher.serverEating(),
+        mob -> mob.animationDispatcher.serverStopEating()
     );
 
     public ChestbursterEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
@@ -213,19 +217,27 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
     }
 
     private void playAnimation(ClientAnimState next) {
-        if (currentClientAnim == next) {
+        if (
+            currentClientAnim == next && (next == ClientAnimState.DEATH || lastAnimationTick == this.tickCount)
+        ) {
             return;
         }
 
         currentClientAnim = next;
+        lastAnimationTick = this.tickCount;
 
         switch (next) {
             case DEATH -> animationDispatcher.clientDeath();
             case WALK -> animationDispatcher.clientWalk();
             case RUN -> animationDispatcher.clientRun();
             case IDLE -> animationDispatcher.clientIdle();
-            case SWIMMING -> animationDispatcher.clientSwim();
         }
+    }
+
+    private boolean isMovingFast() {
+        var deltaX = this.getX() - this.xo;
+        var deltaZ = this.getZ() - this.zo;
+        return this.isAggressive() || deltaX * deltaX + deltaZ * deltaZ > RUN_SPEED * RUN_SPEED;
     }
 
     public void updateAnimations() {
@@ -237,12 +249,12 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
         }
 
         if (this.isInWater()) {
-            playAnimation(ClientAnimState.SWIMMING);
+            playAnimation(ClientAnimState.RUN);
             return;
         }
 
         if (isMovingOnGround) {
-            playAnimation(ClientAnimState.WALK);
+            playAnimation(this.isMovingFast() ? ClientAnimState.RUN : ClientAnimState.WALK);
             return;
         }
 
