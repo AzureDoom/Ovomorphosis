@@ -6,7 +6,6 @@ import com.azure.azurecortex.api.action.ActionStatus;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
@@ -159,7 +158,7 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
 
     private void enterVent(E mob, Level level, HiveMemory memory) {
         level.playSound(null, entrance, SoundRegistry.VENT_RATTLE.get(), SoundSource.HOSTILE, 1.0F, 0.9F);
-        CrawlController.setWallCrawling(mob, true);
+        mob.setNoGravity(true);
         mob.setInvisible(true);
         mob.noPhysics = true;
         everHidden = true;
@@ -235,7 +234,7 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
         mob.setInvisible(false);
         mob.noPhysics = false;
         everHidden = false;
-        CrawlController.setWallCrawling(mob, false);
+        mob.setNoGravity(false);
         memory.markVentUsed(pos, mob.level().getGameTime());
         level.playSound(null, pos, SoundRegistry.VENT_RATTLE.get(), SoundSource.HOSTILE, 1.0F, 1.1F);
     }
@@ -246,7 +245,7 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
             mob.setInvisible(false);
             mob.noPhysics = false;
         }
-        CrawlController.setWallCrawling(mob, false);
+        mob.setNoGravity(false);
 
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         if (memory != null) {

@@ -6,10 +6,11 @@ import com.azure.azurecortex.api.action.ActionStatus;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import mod.azure.ovomorphosis.CommonMod;
@@ -20,7 +21,17 @@ import mod.azure.ovomorphosis.util.MobUtils;
 
 public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements Action<E, G> {
 
-    private static final int WIND_UP_TICKS = 20;
+    private static final int WIND_UP_TICKS = 22;
+
+    private static final int MIN_FLIGHT_TICKS = 4;
+
+    private static final int MAX_FLIGHT_TICKS = 12;
+
+    private static final double AIR_FRICTION = 0.91D;
+
+    private static final double GROUND_FRICTION = 0.546D;
+
+    private static final double VERTICAL_DRAG = 0.98D;
 
     private int attachedTicks = 0;
 
@@ -30,6 +41,8 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
 
     private boolean inAir = false;
 
+    private int flightTicks = 0;
+
     public LeapAndAttachAction() {}
 
     @Override
@@ -38,10 +51,9 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
         attachedTicks = 0;
         leapCooldown = 0;
         windUpTicks = -1;
-        inAir = false;
+        inAir = !mob.onGround() && !mob.isClinging() && !mob.isInWater() && !mob.isAttachedToHost();
+        flightTicks = 0;
         mob.setAggressive(true);
-        CrawlController.setWallCrawling(mob, false);
-        mob.setNoGravity(false);
     }
 
     @Override
@@ -76,20 +88,18 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
             return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
         }
 
-        if (CrawlController.isWallCrawling(mob)) {
-            CrawlController.setWallCrawling(mob, false);
-            mob.setNoGravity(false);
-        }
-
         if (
             mob.distanceToSqr(target) <= 0.15D * 0.15D
-                || mob.getBoundingBox().inflate(mob.isInWater() ? 0.3D : 0.05D).intersects(target.getBoundingBox())
+                || mob.getBoundingBox()
+                    .inflate(mob.isInWater() || inAir ? 0.3D : 0.05D)
+                    .intersects(target.getBoundingBox())
         ) {
             if (target.isBlocking() || MobUtils.hasBlockingHelmet(target)) {
+                detach(mob);
                 var knockback = mob.position().subtract(target.position()).normalize().scale(0.4D);
                 mob.setDeltaMovement(knockback.x, 0.3D, knockback.z);
                 mob.needsSync = true;
-                windUpTicks = -1;
+                endWindUp(mob);
                 inAir = false;
 
                 var helmetBlocked = MobUtils.hasBlockingHelmet(target);
@@ -110,6 +120,7 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
                 blackboard.set(CommonBlackboardKeys.TARGET, null);
                 return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
             }
+            endWindUp(mob);
             mob.grabTarget(target);
             attachedTicks = 0;
             inAir = false;
@@ -121,7 +132,11 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
             return ActionOutcome.running();
         }
 
-        if (inAir && mob.onGround()) {
+        if (inAir) {
+            flightTicks++;
+        }
+
+        if (inAir && (mob.onGround() || hasGrabbedWall(mob))) {
             inAir = false;
             windUpTicks = -1;
             leapCooldown = 10;
@@ -138,7 +153,7 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
         var distSqr = mob.distanceToSqr(target);
 
         if (windUpTicks >= 0 && distSqr > 4.0D * 4.0D) {
-            windUpTicks = -1;
+            endWindUp(mob);
             blackboard.set(CommonBlackboardKeys.TARGET, target);
             return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
         }
@@ -153,32 +168,35 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
             return ActionOutcome.running();
         }
 
-        if (leapCooldown <= 0 && mob.onGround() && distSqr <= 4.0D * 4.0D) {
-            var toTarget = target.position().subtract(mob.position());
-            var horizontal = new Vec3(toTarget.x, 0.0D, toTarget.z);
+        if (inAir) {
+            return ActionOutcome.running();
+        }
 
-            if (horizontal.lengthSqr() > 0.0001D) {
-                if (windUpTicks < 0) {
-                    windUpTicks = 0;
-                    mob.animationDispatcher.serverWindUp();
-                    mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
-                    return ActionOutcome.running();
-                }
-
-                windUpTicks++;
-                mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
-
-                if (windUpTicks >= WIND_UP_TICKS) {
-                    windUpTicks = -1;
-                    inAir = true;
-                    var leap = horizontal.normalize().scale(0.95D);
-                    mob.setDeltaMovement(leap.x, 0.55D, leap.z);
-                    mob.needsSync = true;
-                    leapCooldown = 15;
-                }
-
+        if ((mob.onGround() || mob.isClinging()) && distSqr <= 4.0D * 4.0D) {
+            if (leapCooldown > 0) {
                 return ActionOutcome.running();
             }
+
+            if (!TargetingUtils.hasMeleeLineOfSight(mob, target)) {
+                return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
+            }
+
+            holdStill(mob);
+            faceTarget(mob, target);
+
+            if (windUpTicks < 0) {
+                windUpTicks = 0;
+                mob.setWindingUp(true);
+                mob.animationDispatcher.serverWindUp();
+                return ActionOutcome.running();
+            }
+
+            if (++windUpTicks >= WIND_UP_TICKS) {
+                endWindUp(mob);
+                launch(mob, target);
+            }
+
+            return ActionOutcome.running();
         }
 
         return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
@@ -188,12 +206,97 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
         attachedTicks = 0;
         leapCooldown = 0;
-        windUpTicks = -1;
+        endWindUp(mob);
         inAir = false;
 
         if (!mob.isAttachedToHost()) {
             mob.resetAnimationState();
         }
+    }
+
+    private void launch(E mob, LivingEntity target) {
+        var grounded = mob.onGround() && !mob.isClinging();
+        detach(mob);
+
+        var offset = new Vec3(target.getX(), target.getY(0.6D), target.getZ()).subtract(mob.position());
+        var distance = offset.length();
+        var ticks = Math.clamp(Math.round(distance * 2.0D) + (grounded ? 3 : 1), MIN_FLIGHT_TICKS, MAX_FLIGHT_TICKS);
+        var horizontalReach = 0.0D;
+        var verticalReach = 0.0D;
+        var drop = 0.0D;
+        var horizontalSpeed = 1.0D;
+        var verticalSpeed = 1.0D;
+        var fallSpeed = 0.0D;
+
+        for (var tick = 0; tick < ticks; tick++) {
+            horizontalReach += horizontalSpeed;
+            verticalReach += verticalSpeed;
+            drop -= fallSpeed;
+            horizontalSpeed *= grounded && tick == 0 ? GROUND_FRICTION : AIR_FRICTION;
+            verticalSpeed *= VERTICAL_DRAG;
+            fallSpeed = (fallSpeed - mob.getGravity()) * VERTICAL_DRAG;
+        }
+
+        mob.setDeltaMovement(
+            offset.x / horizontalReach,
+            (offset.y + drop) / verticalReach,
+            offset.z / horizontalReach
+        );
+        mob.needsSync = true;
+        inAir = true;
+        flightTicks = 0;
+        leapCooldown = 15;
+    }
+
+    private boolean hasGrabbedWall(E mob) {
+        if (flightTicks < MIN_FLIGHT_TICKS || !mob.horizontalCollision && !mob.verticalCollision) {
+            return false;
+        }
+
+        var navigator = mob.getSurfaceNavigator();
+        return navigator != null && navigator.grabSurface();
+    }
+
+    private void holdStill(E mob) {
+        if (!mob.isClinging()) {
+            mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
+        }
+    }
+
+    private void faceTarget(E mob, LivingEntity target) {
+        var offset = target.position().subtract(mob.position());
+
+        if (offset.horizontalDistanceSqr() > 0.0001D) {
+            var yaw = (float) (Mth.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90.0F;
+            mob.setYRot(yaw);
+            mob.yBodyRot = yaw;
+            mob.yHeadRot = yaw;
+        }
+
+        if (mob.isClinging()) {
+            var normal = Vec3.atLowerCornerOf(mob.getAttachFace().getUnitVec3i());
+            var along = offset.subtract(normal.scale(offset.dot(normal)));
+
+            if (along.lengthSqr() > 0.01D) {
+                mob.setCrawlForward(along.normalize());
+            }
+        }
+    }
+
+    private void detach(E mob) {
+        var navigator = mob.getSurfaceNavigator();
+
+        if (navigator != null) {
+            navigator.release();
+        }
+    }
+
+    private void endWindUp(E mob) {
+        if (windUpTicks >= 0) {
+            mob.setWindingUp(false);
+            mob.animationDispatcher.serverStopWindUp();
+        }
+        windUpTicks = -1;
     }
 
     @Override

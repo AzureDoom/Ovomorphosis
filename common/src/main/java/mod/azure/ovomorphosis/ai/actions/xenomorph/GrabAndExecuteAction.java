@@ -20,11 +20,19 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
 
     private static final int HOLD_DURATION_TICKS = 200;
 
-    private static final int KILL_TICK = 180;
+    private static final int EXECUTE_START_TICK = 110;
+
+    private static final int LIFT_TICK = EXECUTE_START_TICK + 12;
+
+    private static final int KILL_TICK = EXECUTE_START_TICK + 78;
 
     private final int priority;
 
-    private final Consumer<E> animationCallback;
+    private final Consumer<E> holdAnimation;
+
+    private final Consumer<E> executeAnimation;
+
+    private final Consumer<E> stopAnimation;
 
     private int holdTicks = 0;
 
@@ -32,9 +40,16 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
 
     private boolean killed = false;
 
-    public GrabAndExecuteAction(int priority, Consumer<E> animationCallback) {
+    public GrabAndExecuteAction(
+        int priority,
+        Consumer<E> holdAnimation,
+        Consumer<E> executeAnimation,
+        Consumer<E> stopAnimation
+    ) {
         this.priority = priority;
-        this.animationCallback = animationCallback;
+        this.holdAnimation = holdAnimation;
+        this.executeAnimation = executeAnimation;
+        this.stopAnimation = stopAnimation;
     }
 
     @Override
@@ -44,13 +59,19 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
         grabbed = false;
         killed = false;
         mob.setAggressive(true);
-        mob.setIsExecuting(true);
+        mob.setIsExecuting(false);
     }
 
     @Override
     public ActionOutcome<G> tick(E mob, Blackboard blackboard, CooldownTracker cooldowns) {
         if (mob.getHealth() <= 0) {
             return ActionOutcome.failed();
+        }
+
+        if (killed) {
+            holdTicks++;
+            mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
+            return holdTicks >= HOLD_DURATION_TICKS ? ActionOutcome.success() : ActionOutcome.running();
         }
 
         var target = blackboard.get(CommonBlackboardKeys.TARGET);
@@ -70,6 +91,7 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
             target.startRiding(mob, true, true);
             target.setSpeed(0.0f);
             grabbed = true;
+            holdAnimation.accept(mob);
         }
 
         holdTicks++;
@@ -80,17 +102,20 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
             return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
         }
 
-        if (!killed && holdTicks >= KILL_TICK) {
-            animationCallback.accept(mob);
-            killed = true;
+        if (holdTicks == EXECUTE_START_TICK) {
+            executeAnimation.accept(mob);
         }
 
-        if (holdTicks >= HOLD_DURATION_TICKS) {
+        if (holdTicks == LIFT_TICK) {
+            mob.setIsExecuting(true);
+        }
+
+        if (holdTicks >= KILL_TICK) {
             target.stopRiding();
             if (mob.level() instanceof ServerLevel serverLevel)
                 target.kill(serverLevel);
             cooldowns.set(AiKeys.GRAB_COOLDOWN, 200);
-            return ActionOutcome.success();
+            killed = true;
         }
 
         return ActionOutcome.running();
@@ -98,6 +123,10 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
 
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
+        if (grabbed) {
+            stopAnimation.accept(mob);
+        }
+
         holdTicks = 0;
         grabbed = false;
         killed = false;

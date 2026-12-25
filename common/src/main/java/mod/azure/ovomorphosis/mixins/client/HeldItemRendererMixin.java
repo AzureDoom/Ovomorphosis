@@ -62,7 +62,7 @@ public class HeldItemRendererMixin {
         var i = arm == HumanoidArm.RIGHT ? 1F : -1F;
         var partialTicks = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var elapsed = itemStack.getUseDuration(player) - (player.getUseItemRemainingTicks() - partialTicks + 1.0F);
-        var charge = Mth.clamp(elapsed / 20.0F, 0.0F, 1.0F);
+        var charge = Math.clamp(elapsed / 20.0F, 0.0F, 1.0F);
         var shake = charge > 0.1F ? Mth.sin((elapsed - 0.1F) * 1.3F) * (charge - 0.1F) * 0.004F : 0.0F;
 
         poseStack.translate(i * -0.5F, -0.2F + shake, -0.3F + charge * 0.04F);

@@ -13,14 +13,18 @@ import com.azure.azurecortex.runtime.CooldownTracker;
 import com.azure.azurecortex.runtime.CortexDebug;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import mod.azure.ovomorphosis.ai.core.*;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceRouteStyle;
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 public final class WanderAction<E extends Mob, G> implements Action<E, G> {
 
@@ -39,6 +43,10 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
     private final int[] steerBias = { 0 };
 
     private Vec3 destination;
+
+    private BlockPos surfaceDestination;
+
+    private SurfaceRouteStyle surfaceStyle = SurfaceRouteStyle.FLOOR;
 
     private int age;
 
@@ -68,7 +76,10 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
     public void start(E mob, Blackboard blackboard, CooldownTracker cooldowns) {
         this.age = 0;
         this.duration = minDuration + mob.getRandom().nextInt(maxDuration - minDuration + 1);
-        this.destination = pickDestination(mob, blackboard);
+        this.surfaceDestination = null;
+        this.destination = mob instanceof AbstractAlienEntity alien && alien.getSurfaceNavigator() != null
+            ? null
+            : pickDestination(mob, blackboard);
         mob.setAggressive(false);
         cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 180);
     }
@@ -89,6 +100,10 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
         }
 
         age++;
+
+        if (mob instanceof AbstractAlienEntity alien && alien.getSurfaceNavigator() != null) {
+            return roam(alien, blackboard);
+        }
 
         if (destination == null) {
             destination = pickDestination(mob, blackboard);
@@ -120,11 +135,15 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
 
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
-        mob.setDeltaMovement(
-            mob.getDeltaMovement().x * 0.25D,
-            mob.getDeltaMovement().y,
-            mob.getDeltaMovement().z * 0.25D
-        );
+        if (mob instanceof AbstractAlienEntity alien && alien.getSurfaceNavigator() != null) {
+            alien.getSurfaceNavigator().stop();
+        } else {
+            mob.setDeltaMovement(
+                mob.getDeltaMovement().x * 0.25D,
+                mob.getDeltaMovement().y,
+                mob.getDeltaMovement().z * 0.25D
+            );
+        }
         cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 1);
     }
 
@@ -136,6 +155,81 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
     @Override
     public int priority() {
         return priority;
+    }
+
+    private ActionOutcome<G> roam(AbstractAlienEntity alien, Blackboard blackboard) {
+        if (age >= duration) {
+            return ActionOutcome.success();
+        }
+
+        if (surfaceDestination == null) {
+            surfaceDestination = pickSurface(alien, blackboard);
+            surfaceStyle = pickStyle(alien);
+
+            if (surfaceDestination == null) {
+                return ActionOutcome.running();
+            }
+        }
+
+        return switch (alien.getSurfaceNavigator().moveTo(surfaceDestination, 1.0D, speed, surfaceStyle)) {
+            case MOVING -> ActionOutcome.running();
+            case ARRIVED -> ActionOutcome.success();
+            case UNREACHABLE, STUCK -> ActionOutcome.failed(PlanFailureReason.FAILED_STUCK);
+        };
+    }
+
+    private SurfaceRouteStyle pickStyle(AbstractAlienEntity alien) {
+        return switch (alien.getRandom().nextInt(3)) {
+            case 0 -> SurfaceRouteStyle.WALL;
+            case 1 -> SurfaceRouteStyle.CEILING;
+            default -> SurfaceRouteStyle.FLOOR;
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private BlockPos pickSurface(AbstractAlienEntity alien, Blackboard blackboard) {
+        var random = alien.getRandom();
+
+        if (preferDark && random.nextBoolean()) {
+            var dark = findDarkDestination((E) alien, blackboard);
+
+            if (dark != null) {
+                return dark;
+            }
+        }
+
+        var from = alien.getBoundingBox().getCenter();
+
+        for (var attempt = 0; attempt < 8; attempt++) {
+            var direction = new Vec3(random.nextGaussian(), random.nextGaussian() * 0.6D, random.nextGaussian());
+
+            if (direction.lengthSqr() < 0.01D) {
+                continue;
+            }
+
+            var hit = alien.level()
+                .clip(
+                    new ClipContext(
+                        from,
+                        from.add(direction.normalize().scale(radius * 2.0D)),
+                        ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,
+                        alien
+                    )
+                );
+
+            if (hit.getType() != HitResult.Type.BLOCK || hit.isInside()) {
+                continue;
+            }
+
+            var surface = hit.getBlockPos().relative(hit.getDirection());
+
+            if (surface.distToCenterSqr(from) > 9.0D) {
+                return surface;
+            }
+        }
+
+        return null;
     }
 
     private Vec3 pickDestination(E mob, Blackboard blackboard) {

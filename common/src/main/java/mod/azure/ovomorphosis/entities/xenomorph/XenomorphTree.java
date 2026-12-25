@@ -6,7 +6,6 @@ import com.azure.azurecortex.api.behavior.BehaviorNode;
 import com.azure.azurecortex.api.behavior.BehaviorResult;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.InterruptCategory;
 import net.minecraft.tags.FluidTags;
 
@@ -76,38 +75,45 @@ public class XenomorphTree {
         var dodge = new DodgeProjectileAction<XenomorphEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<XenomorphEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<XenomorphEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
-        var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.3D, 25, true);
-        var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.53D, 20, true);
-        var moveToTargetAmbush = new MoveToTargetAction<XenomorphEntity, AiGoalType>(0.6D, 0.22D, 18, true);
+        var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.32D, 25);
+        var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.36D, 20);
+        var moveToTargetAmbush = new MoveToTargetAction<XenomorphEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<XenomorphEntity, AiGoalType>(95);
 
         var lunge = new LungeAction<XenomorphEntity, AiGoalType>(
             105,
+            12,
+            15,
             x -> x.animationDispatcher.serverWindUp(),
-            x -> x.animationDispatcher.clientInAir()
+            x -> x.animationDispatcher.serverInAir(),
+            x -> x.animationDispatcher.serverStopAttack()
         );
         var swipeCombo = new XenomorphCombatAction<XenomorphEntity, AiGoalType>(
             "swipe_combo",
             35,
+            10,
+            20,
             100,
             x -> x.animationDispatcher.serverAttack()
         );
         var tailPunish = new TimedAttackAction<XenomorphEntity, AiGoalType>(
             "tail_attack",
             45,
-            8,
-            5,
+            25,
+            10,
             110,
             x -> x.animationDispatcher.serverTailAttack()
         );
         var grabAndExecute = new GrabAndExecuteAction<XenomorphEntity, AiGoalType>(
             120,
-            x -> x.animationDispatcher.serverExecute()
+            x -> x.animationDispatcher.serverCarry(),
+            x -> x.animationDispatcher.serverExecute(),
+            x -> x.animationDispatcher.serverStopAttack()
         );
         var carryToWeb = new CarryToWebAction<XenomorphEntity, AiGoalType>(
             115,
-            x -> x.animationDispatcher.serverExecute(),
-            x -> x.animationDispatcher.clientIdle()
+            x -> x.animationDispatcher.serverCarry(),
+            x -> x.animationDispatcher.serverStopAttack()
         );
 
         var meleeAttacks = List.of(
@@ -119,10 +125,13 @@ public class XenomorphTree {
         var ventTraversal = new VentTraversalAction<XenomorphEntity, AiGoalType>(90);
         var destroyLight = new DestroyLightSourceAction<XenomorphEntity, AiGoalType>(5);
         var breakToTarget = new BreakToTargetAction<XenomorphEntity>();
-        var wander = new WanderAction<XenomorphEntity, AiGoalType>(0.06D, 10, 6.0D, 60, 160, true);
+        var wander = new WanderAction<XenomorphEntity, AiGoalType>(0.08D, 10, 6.0D, 60, 160, true);
         var idle = new IdleAction<XenomorphEntity, AiGoalType>(40, 100, 2);
 
         return (xenomorph, blackboard, cooldowns) -> {
+            if (xenomorph.isDeadOrDying()) {
+                return BehaviorResult.none();
+            }
 
             var currentTarget = blackboard.get(CommonBlackboardKeys.TARGET);
             if (currentTarget != null && !currentTarget.isAlive()) {
@@ -344,15 +353,6 @@ public class XenomorphTree {
                 return BehaviorResult.run(swim, 200);
             }
 
-            if (CrawlController.wasRecentlyWallCrawling(xenomorph)) {
-                if (blackboard.get(CommonBlackboardKeys.DESTINATION) == null) {
-                    var groundPos = TargetingUtils.findNearbyGroundPos(xenomorph);
-                    if (groundPos != null)
-                        blackboard.set(CommonBlackboardKeys.DESTINATION, groundPos);
-                }
-                return BehaviorResult.run(destinationMove, 5);
-            }
-
             if (goalType == AiGoalType.EXPAND_HIVE) {
                 var breachDest = blackboard.get(AiKeys.HIVE_BREACH_DEST);
                 if (breachDest != null) {
@@ -376,7 +376,7 @@ public class XenomorphTree {
                 goalType == AiGoalType.EXPAND_HIVE
                     || (cooldowns.ready(AiKeys.RESIN_PLACE_COOLDOWN)
                         && xenomorph.getRandom().nextFloat() < 0.75F
-                        && !CrawlController.wasRecentlyWallCrawling(xenomorph))
+                        && !xenomorph.isClinging())
             ) {
                 return BehaviorResult.run(placeResin, 9);
             }

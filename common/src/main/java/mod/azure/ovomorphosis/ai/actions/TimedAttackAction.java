@@ -7,13 +7,14 @@ import com.azure.azurecortex.api.action.ActionStatus;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.navigation.movement.MovementController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
+
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
 
@@ -30,8 +31,6 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
     private final Consumer<E> animationTrigger;
 
     private int age;
-
-    private boolean wasCrawlingOnStart;
 
     public TimedAttackAction(
         String cooldownKey,
@@ -53,14 +52,8 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
     public void start(E mob, Blackboard blackboard, CooldownTracker cooldowns) {
         cooldowns.set(CommonBlackboardKeys.PASSIVE_DECISION, 1);
         this.age = 0;
-        this.wasCrawlingOnStart = CrawlController.wasRecentlyWallCrawling(mob);
         mob.needsSync = true;
         animationTrigger.accept(mob);
-
-        if (wasCrawlingOnStart) {
-            CrawlController.setWallCrawling(mob, true);
-            CrawlController.updateWallCrawlingPhysics(mob);
-        }
     }
 
     @Override
@@ -79,12 +72,10 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
 
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-        if (wasCrawlingOnStart) {
-            CrawlController.setWallCrawling(mob, true);
-            CrawlController.updateWallCrawlingPhysics(mob);
-        }
-
-        var dangerMove = MovementController.steerAwayFromDangerEntities(mob, Vec3.ZERO);
+        var offFloor = mob instanceof AbstractAlienEntity alien && alien.isOffFloor();
+        var dangerMove = offFloor
+            ? Vec3.ZERO
+            : MovementController.steerAwayFromDangerEntities(mob, Vec3.ZERO);
 
         if (dangerMove.lengthSqr() > 0.0001D) {
             var safe = MovementController.findSafeMovement(mob, dangerMove, new int[] { 0 });
@@ -122,9 +113,7 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
     }
 
     @Override
-    public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
-        wasCrawlingOnStart = false;
-    }
+    public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {}
 
     @Override
     public boolean isInterruptible() {

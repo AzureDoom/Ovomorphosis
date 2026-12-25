@@ -5,7 +5,6 @@ import com.azure.azurecortex.goap.EmergencyDetector;
 import com.azure.azurecortex.goap.GoalExecutor;
 import com.azure.azurecortex.goap.GoalFailureCooldowns;
 import com.azure.azurecortex.goap.PlannedGoal;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
 import mod.azure.azurelib.compat.morph.AzMorphContext;
@@ -53,6 +52,8 @@ import mod.azure.ovomorphosis.util.Growable;
 
 public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
 
+    private static final double MAX_CRAWL_SPEED = 0.24D;
+
     private static final AzHitboxSet HITBOXES = AlienHitboxes.runner();
 
     @Nullable
@@ -61,6 +62,13 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     protected static final EntityDataAccessor<Float> GROWTH = SynchedEntityData.defineId(
         RunnerEntity.class,
         EntityDataSerializers.FLOAT
+    );
+
+    private static final double DORMANT_HEARING_RANGE = 12.0D;
+
+    private static final EntityDataAccessor<Boolean> DORMANT = SynchedEntityData.defineId(
+        RunnerEntity.class,
+        EntityDataSerializers.BOOLEAN
     );
 
     private final XenomorphHostileTargetSelector<RunnerEntity> targetSelector;
@@ -157,6 +165,13 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         }
 
         var investigatePos = source != null ? source.position() : pos;
+        if (
+            this.isDormant()
+                && this.distanceToSqr(investigatePos) > DORMANT_HEARING_RANGE * DORMANT_HEARING_RANGE
+        ) {
+            return false;
+        }
+
         targetSelector.hearSound(investigatePos);
         return true;
     }
@@ -213,11 +228,13 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     }
 
     @Override
-    public void travel(@NotNull Vec3 movement) {
-        if (CrawlController.shouldUseSlimMovement(this) && CrawlController.applySlimMovement(this)) {
-            return;
-        }
-        super.travel(movement);
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
     }
 
     @Override
@@ -234,7 +251,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             if (!this.isNoAi() && this.getGrowth() >= 600) {
                 tickGoalPlanner();
                 brainRuntime.tick();
-                CrawlController.updateWallCrawlingPhysics(this);
+                tickSurfaceNavigation();
             }
             if (this.isAlive()) {
                 grow(this, 1);
@@ -272,8 +289,19 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         return SoundRegistry.XENOMORPH_DEATH.get();
     }
 
+    public boolean isDormant() {
+        return entityData.get(DORMANT);
+    }
+
+    public void setDormant(boolean dormant) {
+        entityData.set(DORMANT, dormant);
+    }
+
     @Override
-    protected SoundEvent getAmbientSound() {
+    protected @Nullable SoundEvent getAmbientSound() {
+        if (this.isDormant()) {
+            return null;
+        }
         return SoundRegistry.XENOMORPH_IDLE.get();
     }
 
@@ -332,6 +360,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
         super.defineSynchedData(builder);
         builder.define(GROWTH, 0.0F);
+        builder.define(DORMANT, false);
     }
 
     @Override
@@ -478,6 +507,9 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             case WALK -> animationDispatcher.clientWalk();
             case RUN -> animationDispatcher.clientRun();
             case IDLE -> animationDispatcher.clientIdle();
+            case CRAWLING -> animationDispatcher.clientCrawling();
+            case CRAWL_HOLD -> animationDispatcher.clientCrawlHold();
+            case SLEEP -> animationDispatcher.clientSleep();
             case SWIMMING -> animationDispatcher.clientSwim();
         }
     }
@@ -498,8 +530,15 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             return;
         }
 
+        if (this.isDormant()) {
+            playAnimation(ClientAnimState.SLEEP);
+            return;
+        }
+
         if (moveAnalysis.isMoving()) {
-            if (this.isAggressive() && !this.isSwinging()) {
+            if (this.isCompact()) {
+                playAnimation(ClientAnimState.CRAWLING);
+            } else if (this.isAggressive() && !this.isSwinging()) {
                 playAnimation(ClientAnimState.RUN);
             } else {
                 playAnimation(ClientAnimState.WALK);
@@ -508,7 +547,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             return;
         }
 
-        playAnimation(ClientAnimState.IDLE);
+        playAnimation(this.isCompact() ? ClientAnimState.CRAWL_HOLD : ClientAnimState.IDLE);
     }
 
     @Override

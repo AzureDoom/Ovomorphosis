@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.action.ActionStatus;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.navigation.movement.MovementController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +14,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
+
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, G> {
 
@@ -29,6 +30,10 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
 
     private final int cooldownTicks;
 
+    private final int strikeTick;
+
+    private final int strikeDuration;
+
     private final int priority;
 
     private final Consumer<E> strikeAnimation;
@@ -38,8 +43,6 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
     private int phaseAge = 0;
 
     private boolean didStrike = false;
-
-    private boolean wasCrawlingOnStart = false;
 
     private int stalkLateralBias = 1;
 
@@ -63,11 +66,15 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
     public XenomorphCombatAction(
         String cooldownKey,
         int cooldownTicks,
+        int strikeTick,
+        int strikeDuration,
         int priority,
         Consumer<E> strikeAnimation
     ) {
         this.cooldownKey = cooldownKey;
         this.cooldownTicks = cooldownTicks;
+        this.strikeTick = strikeTick;
+        this.strikeDuration = strikeDuration;
         this.priority = priority;
         this.strikeAnimation = strikeAnimation;
     }
@@ -80,13 +87,7 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
         didStrike = false;
         stalkLateralBias = mob.getRandom().nextBoolean() ? 1 : -1;
         stalkSteerBias[0] = 0;
-        wasCrawlingOnStart = CrawlController.wasRecentlyWallCrawling(mob);
         mob.needsSync = true;
-
-        if (wasCrawlingOnStart) {
-            CrawlController.setWallCrawling(mob, true);
-            CrawlController.updateWallCrawlingPhysics(mob);
-        }
     }
 
     @Override
@@ -98,7 +99,6 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
         if (target == null || !target.isAlive())
             return ActionOutcome.failed(PlanFailureReason.FAILED_TARGET_LOST);
 
-        maintainCrawl(mob);
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         phaseAge++;
 
@@ -112,7 +112,6 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
 
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
-        wasCrawlingOnStart = false;
         mob.setAggressive(false);
     }
 
@@ -132,6 +131,11 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
     }
 
     private ActionOutcome<G> tickStalk(E mob, LivingEntity target) {
+        if (isOffFloor(mob)) {
+            enterPhase(mob, Phase.STRIKE);
+            return ActionOutcome.running();
+        }
+
         var distSq = mob.distanceToSqr(target);
 
         if (
@@ -176,7 +180,7 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
             strikeAnimation.accept(mob);
         }
 
-        if (!didStrike && phaseAge == 5) {
+        if (!didStrike && phaseAge == strikeTick + 1) {
             if (MeleeHitResolver.tryStrike(mob, target, 2.8D)) {
                 didStrike = true;
                 threatResponseStreak = 0;
@@ -191,7 +195,7 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
             }
         }
 
-        if (phaseAge >= 10) {
+        if (phaseAge > strikeDuration) {
             circleDir = mob.getRandom().nextBoolean() ? 1 : -1;
             enterPhase(mob, Phase.CIRCLE_OUT);
         }
@@ -206,6 +210,11 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
         boolean isThreatResponse
     ) {
         mob.setAggressive(false);
+
+        if (isOffFloor(mob)) {
+            cooldowns.set(cooldownKey, cooldownTicks);
+            return ActionOutcome.success();
+        }
 
         var toTarget = target.position().subtract(mob.position());
         var dist = toTarget.length();
@@ -260,11 +269,8 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
         mob.needsSync = true;
     }
 
-    private void maintainCrawl(E mob) {
-        if (wasCrawlingOnStart) {
-            CrawlController.setWallCrawling(mob, true);
-            CrawlController.updateWallCrawlingPhysics(mob);
-        }
+    private boolean isOffFloor(E mob) {
+        return mob instanceof AbstractAlienEntity alien && alien.isOffFloor();
     }
 
     private static boolean isTargetFacingMob(LivingEntity target, Mob mob) {

@@ -220,4 +220,6 @@ public final class AiKeys {
         "break_to_target_exhausted",
         Boolean.class
     );
+
+    public static final String RUNNER_SLEEP_COOLDOWN = "runner_sleep_cooldown";
 }

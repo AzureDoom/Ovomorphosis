@@ -5,7 +5,6 @@ import com.azure.azurecortex.goap.EmergencyDetector;
 import com.azure.azurecortex.goap.GoalExecutor;
 import com.azure.azurecortex.goap.GoalFailureCooldowns;
 import com.azure.azurecortex.goap.PlannedGoal;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CortexRuntime;
 import com.azure.azurecortex.sensing.TargetSensor;
 import mod.azure.azurelib.compat.morph.AzMorphContext;
@@ -59,6 +58,8 @@ import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
 
 public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
+
+    private static final double MAX_CRAWL_SPEED = 0.24D;
 
     private static final AzHitboxSet HITBOXES = AlienHitboxes.drone();
 
@@ -228,7 +229,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             if (!this.isNoAi()) {
                 tickGoalPlanner();
                 brainRuntime.tick();
-                CrawlController.updateWallCrawlingPhysics(this);
+                tickSurfaceNavigation();
             }
             if (this.isAlive()) {
                 grow(this, 1);
@@ -406,6 +407,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         var executing = this.isExecuting();
         var smallMob = mob.getBbHeight() < 1.4F;
 
+        if (this.isClinging()) {
+            positionCarriedVictim(mob);
+            return;
+        }
+
         var xzOffset = -0.95F;
 
         var yOffset = executing
@@ -422,12 +428,27 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         mob.setSpeed(0);
     }
 
+    private void positionCarriedVictim(LivingEntity victim) {
+        var normal = Vec3.atLowerCornerOf(this.getAttachFace().getUnitVec3i()).scale(-1.0D);
+        var forward = new Vec3(this.getCrawlForward());
+        var center = this.position()
+            .add(0.0D, this.getCrawlHalf(), 0.0D)
+            .add(forward.scale(0.95D))
+            .add(normal.scale(0.2D));
+
+        victim.setPos(center.x, center.y - victim.getBbHeight() * 0.5D, center.z);
+        victim.yBodyRot = this.yBodyRot;
+        victim.setSpeed(0);
+    }
+
     @Override
-    public void travel(@NotNull Vec3 movement) {
-        if (CrawlController.shouldUseSlimMovement(this) && CrawlController.applySlimMovement(this)) {
-            return;
-        }
-        super.travel(movement);
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
     }
 
     @Override
@@ -532,6 +553,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         level.addFreshEntity(droppedItem);
     }
 
+    @Override
+    protected int getDeathDuration() {
+        return 120;
+    }
+
     public boolean isExecuting() {
         return entityData.get(IS_EXECUTION);
     }
@@ -554,6 +580,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             case IDLE -> animationDispatcher.clientIdle();
             case LOOK -> animationDispatcher.clientIdle2();
             case CRAWLING -> animationDispatcher.clientCrawling();
+            case CRAWL_HOLD -> animationDispatcher.clientCrawlHold();
             case CARRYING -> animationDispatcher.serverCarry();
             case SWIMMING -> animationDispatcher.clientSwim();
         }
@@ -581,7 +608,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
                 lookTicks = 0;
             }
 
-            if (CrawlController.isWallCrawling(this)) {
+            if (this.isCompact()) {
                 playAnimation(ClientAnimState.CRAWLING);
             } else if (this.isAggressive() && !this.isSwinging()) {
                 playAnimation(ClientAnimState.RUN);
@@ -589,6 +616,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
                 playAnimation(ClientAnimState.WALK);
             }
 
+            return;
+        }
+
+        if (this.isCompact()) {
+            playAnimation(ClientAnimState.CRAWL_HOLD);
             return;
         }
 

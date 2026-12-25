@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.goap.PlanFeedback;
-import com.azure.azurecortex.navigation.crawl.CrawlController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -79,19 +78,6 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
      */
     private int tunnelStepY = 0;
 
-    /**
-     * Whether the mob was actively clinging to a wall right before this action took over. By the time {@link #start}
-     * runs, whatever movement action was previously in control has already had its own {@code stop()} called — and
-     * every movement action in this mod unconditionally clears {@link CrawlController#setWallCrawling} there, since it
-     * expects to freshly re-derive the correct wall-crawl state itself on its own next tick. This action has no such
-     * per-tick re-derivation, so left alone the mob's wall-crawling flag would simply stay cleared for this action's
-     * entire duration: gravity resumes immediately, and the mob falls off the wall — usually before it's chipped away
-     * more than a sliver of {@link #breakProgress} — long before {@code isWithinReach} even has a chance to fail on its
-     * own. {@link CrawlController#wasRecentlyWallCrawling} (grace-tick-aware, unlike the raw flag) still reports
-     * {@code true} for a few ticks after that clear, which is what lets this be detected here at all.
-     */
-    private boolean maintainWallCrawl = false;
-
     public BreakToTargetAction() {}
 
     @Override
@@ -103,7 +89,6 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
         tunnelStepX = 0;
         tunnelStepZ = 0;
         tunnelStepY = 0;
-        maintainWallCrawl = CrawlController.canWallCrawl(mob) && CrawlController.wasRecentlyWallCrawling(mob);
 
         var activeGoal = (AiGoalType) blackboard.get(CommonBlackboardKeys.ACTIVE_GOAL_TYPE);
         if (
@@ -117,10 +102,6 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
 
     @Override
     public ActionOutcome<AiGoalType> tick(E mob, Blackboard blackboard, CooldownTracker cooldowns) {
-        if (maintainWallCrawl) {
-            CrawlController.setWallCrawling(mob, true);
-        }
-
         var target = blackboard.get(CommonBlackboardKeys.TARGET);
         if (target == null || !target.isAlive()) {
             return ActionOutcome.failed(PlanFailureReason.FAILED_TARGET_LOST);

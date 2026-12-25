@@ -13,22 +13,23 @@ public class ChestbursterAnimationDispatcher {
         AzPlayBehaviors.LOOP
     );
 
-    private final AzCommand deathCommand = AzCommand.create(
-        CommonStrings.BASE_CONTROLLER,
-        CommonStrings.DEATH_ANIMATION_NAME,
-        AzPlayBehaviors.HOLD_ON_LAST_FRAME
+    private final AzCommand stopEatingCommand = AzCommand.controllerBuilder()
+        .cancel(CommonStrings.BASE_CONTROLLER)
+        .build();
+
+    private final AzCommand deathCommand = AzCommand.compose(
+        stopEatingCommand,
+        AzCommand.create(
+            CommonStrings.BASE_CONTROLLER,
+            CommonStrings.DEATH_ANIMATION_NAME,
+            AzPlayBehaviors.HOLD_ON_LAST_FRAME
+        )
     );
 
     private final AzCommand eatingCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
         "eat",
         AzPlayBehaviors.PLAY_ONCE
-    );
-
-    private final AzCommand swimCommand = AzCommand.create(
-        CommonStrings.BASE_CONTROLLER,
-        CommonStrings.SWIMMING_ANIMATION_NAME,
-        AzPlayBehaviors.LOOP
     );
 
     private final AzCommand walkCommand = AzCommand.create(
@@ -65,11 +66,11 @@ public class ChestbursterAnimationDispatcher {
         runCommand.sendForEntity(chestburster);
     }
 
-    public void clientSwim() {
-        swimCommand.sendForEntity(chestburster);
-    }
-
     public void serverEating() {
         eatingCommand.sendForEntity(chestburster);
+    }
+
+    public void serverStopEating() {
+        stopEatingCommand.sendForEntity(chestburster);
     }
 }
