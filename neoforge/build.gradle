@@ -49,8 +49,7 @@ if (keyPropsFile.exists()) {
     publishMods {
         def releaseProp = new Properties()
         releaseProp.load(new FileInputStream(keyPropsFile))
-        def jarFile = file("build/libs/ovomorphosis-neoforge-${minecraft_version}-${project.version}.jar")
-        file = jarFile
+        file.set(tasks.named('jar').flatMap { it.archiveFile })
         changelog = rootProject.file("changelog.md").text
         type = STABLE
         modLoaders.add("neoforge")
