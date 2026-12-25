@@ -46,8 +46,8 @@ public class RunnerTree {
         var dodge = new DodgeProjectileAction<RunnerEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<RunnerEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<RunnerEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
-        var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.3D, 25);
-        var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.53D, 20);
+        var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.28D, 25);
+        var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.4D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<RunnerEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<RunnerEntity, AiGoalType>(95);
 

@@ -57,6 +57,8 @@ import mod.azure.ovomorphosis.util.Growable;
 
 public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
 
+    private static final double MAX_CRAWL_SPEED = 0.24D;
+
     private static final AzHitboxSet HITBOXES = AlienHitboxes.drone();
 
     @Nullable
@@ -436,6 +438,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         victim.setPos(center.x, center.y - victim.getBbHeight() * 0.5D, center.z);
         victim.yBodyRot = this.yBodyRot;
         victim.setSpeed(0);
+    }
+
+    @Override
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
     }
 
     @Override

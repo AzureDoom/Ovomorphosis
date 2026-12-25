@@ -9,7 +9,10 @@ import mod.azure.azurelib.common.animation.pose.ik.AzIkEffector;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
+
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.client.StrideMatcher;
 import mod.azure.ovomorphosis.client.pose.SurfaceConformModifier;
 import mod.azure.ovomorphosis.client.pose.SurfaceConformSolver;
 import mod.azure.ovomorphosis.client.pose.SurfaceLimbModifier;
@@ -27,6 +30,13 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
     private static final float FINGER_TIP = 2.9F;
 
     private static final float FINGER_SCALE = 0.4F;
+
+    private static final Map<String, StrideMatcher.Stride> STRIDES = Map.of(
+        CommonStrings.WALK_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.04D, 2.5D),
+        CommonStrings.RUN_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.08D, 3.0D)
+    );
 
     public FacehuggerAnimator() {
         super(AzAnimatorConfig.defaultConfig());
@@ -60,6 +70,9 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
                 // .build()
                 // )
                 .build()
+        );
+        addUpdateHook(
+            new StrideMatcher<>(animationControllerContainer.getOrNull(CommonStrings.BASE_CONTROLLER), STRIDES)
         );
     }
 

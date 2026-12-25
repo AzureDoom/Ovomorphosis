@@ -52,6 +52,8 @@ import mod.azure.ovomorphosis.util.Growable;
 
 public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
 
+    private static final double MAX_CRAWL_SPEED = 0.24D;
+
     private static final AzHitboxSet HITBOXES = AlienHitboxes.runner();
 
     @Nullable
@@ -224,6 +226,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     public boolean killedEntity(@NotNull ServerLevel level, @NotNull LivingEntity entity) {
         targetSelector.onTargetKilled();
         return super.killedEntity(level, entity);
+    }
+
+    @Override
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
     }
 
     @Override

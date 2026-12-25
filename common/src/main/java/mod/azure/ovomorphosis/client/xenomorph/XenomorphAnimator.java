@@ -11,8 +11,10 @@ import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
+import java.util.Map;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.client.StrideMatcher;
 import mod.azure.ovomorphosis.client.pose.SurfaceConformModifier;
 import mod.azure.ovomorphosis.client.pose.SurfaceConformSolver;
 import mod.azure.ovomorphosis.client.pose.SurfaceLimbModifier;
@@ -24,6 +26,15 @@ public class XenomorphAnimator extends AzEntityAnimator<XenomorphEntity> {
 
     private static final ResourceLocation ANIMATIONS = CommonMod.modResource(
         "animations/entity/xenomorph.animation.json"
+    );
+
+    private static final Map<String, StrideMatcher.Stride> STRIDES = Map.of(
+        CommonStrings.WALK_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.08D, 2.5D),
+        CommonStrings.RUN_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.35D, 2.0D),
+        "crawling",
+        new StrideMatcher.Stride(0.045D, 5.5D)
     );
 
     public XenomorphAnimator() {
@@ -61,6 +72,9 @@ public class XenomorphAnimator extends AzEntityAnimator<XenomorphEntity> {
         );
         animationControllerContainer.add(
             AzAnimationController.builder(this, CommonStrings.ATTACK_CONTROLLER).build()
+        );
+        addUpdateHook(
+            new StrideMatcher<>(animationControllerContainer.getOrNull(CommonStrings.BASE_CONTROLLER), STRIDES)
         );
     }
 

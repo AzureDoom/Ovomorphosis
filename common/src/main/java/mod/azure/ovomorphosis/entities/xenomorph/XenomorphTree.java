@@ -75,8 +75,8 @@ public class XenomorphTree {
         var dodge = new DodgeProjectileAction<XenomorphEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<XenomorphEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<XenomorphEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
-        var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.3D, 25);
-        var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.53D, 20);
+        var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.32D, 25);
+        var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.36D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<XenomorphEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<XenomorphEntity, AiGoalType>(95);
 
@@ -125,7 +125,7 @@ public class XenomorphTree {
         var ventTraversal = new VentTraversalAction<XenomorphEntity, AiGoalType>(90);
         var destroyLight = new DestroyLightSourceAction<XenomorphEntity, AiGoalType>(5);
         var breakToTarget = new BreakToTargetAction<XenomorphEntity>();
-        var wander = new WanderAction<XenomorphEntity, AiGoalType>(0.06D, 10, 6.0D, 60, 160, true);
+        var wander = new WanderAction<XenomorphEntity, AiGoalType>(0.08D, 10, 6.0D, 60, 160, true);
         var idle = new IdleAction<XenomorphEntity, AiGoalType>(40, 100, 2);
 
         return (xenomorph, blackboard, cooldowns) -> {

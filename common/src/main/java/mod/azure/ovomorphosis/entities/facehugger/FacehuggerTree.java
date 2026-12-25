@@ -31,7 +31,7 @@ public class FacehuggerTree {
 
     public static BehaviorNode<FacehuggerEntity, AiGoalType> create() {
         var wander = new WanderAction<FacehuggerEntity, AiGoalType>(
-            0.14D,
+            0.09D,
             9,
             6.0D,
             60,
@@ -42,7 +42,7 @@ public class FacehuggerTree {
 
         var moveToDestination = new MoveToDestinationAction<FacehuggerEntity, AiGoalType>(
             0.6D,
-            0.32D,
+            0.24D,
             10
         );
 

@@ -45,6 +45,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     private static final float CRAWL_SIZE = 0.8F;
 
+    private static final double TRAVEL_SPEED_SMOOTHING = 0.4D;
+
     private static final EntityDataAccessor<Boolean> DATA_CLINGING =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -63,6 +65,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     private final SurfaceOrientation surfaceOrientation = new SurfaceOrientation();
 
     private @Nullable SurfaceNavigator surfaceNavigator;
+
+    private double travelSpeed;
 
     protected ClientAnimState currentClientAnim = null;
 
@@ -254,6 +258,20 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         this.calculateEntityAnimation(false);
     }
 
+    public double getTravelSpeed() {
+        return travelSpeed;
+    }
+
+    public double getMaxCrawlSpeed() {
+        return Double.MAX_VALUE;
+    }
+
+    private void updateTravelSpeed() {
+        var moved = this.position().subtract(this.xOld, this.yOld, this.zOld);
+        var distance = this.isClinging() ? moved.length() : moved.horizontalDistance();
+        travelSpeed += (distance - travelSpeed) * TRAVEL_SPEED_SMOOTHING;
+    }
+
     protected void tickSurfaceNavigation() {
         var navigator = this.getSurfaceNavigator();
 
@@ -268,6 +286,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         this.setAirSupply(this.getMaxAirSupply());
 
         if (this.level().isClientSide()) {
+            updateTravelSpeed();
             surfaceOrientation.tick(
                 this.isClinging(),
                 this.getAttachFace(),

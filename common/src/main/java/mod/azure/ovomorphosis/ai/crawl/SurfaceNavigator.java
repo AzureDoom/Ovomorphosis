@@ -160,7 +160,7 @@ public final class SurfaceNavigator {
             mob.getY() + mob.getCrawlHalf(),
             mob.getZ(),
             mob.onGround(),
-            speed
+            mob.isCompact() ? Math.min(speed, mob.getMaxCrawlSpeed()) : speed
         );
 
         return switch (progress) {
