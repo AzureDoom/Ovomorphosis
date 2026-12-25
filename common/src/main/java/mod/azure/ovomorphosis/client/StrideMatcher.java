@@ -56,7 +56,11 @@ public final class StrideMatcher<T extends AbstractAlienEntity> implements AzAni
 
         return stride == null
             ? 1.0D
-            : Mth.clamp(entity.getTravelSpeed() / (stride.speed() * entity.getScale()), MIN_PLAYBACK, stride.maxPlayback());
+            : Mth.clamp(
+                entity.getTravelSpeed() / (stride.speed() * entity.getScale()),
+                MIN_PLAYBACK,
+                stride.maxPlayback()
+            );
     }
 
     public record Stride(
