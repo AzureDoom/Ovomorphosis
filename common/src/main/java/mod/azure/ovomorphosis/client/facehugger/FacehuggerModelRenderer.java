@@ -17,6 +17,10 @@ import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
  */
 public class FacehuggerModelRenderer extends XenoModelRenderer<FacehuggerEntity> {
 
+    private static final float HUG_OFFSET_Y = -11.0F / 16.0F;
+
+    private static final float HUG_OFFSET_Z = 0.6F / 16.0F;
+
     public FacehuggerModelRenderer(
         AzEntityRendererPipeline<FacehuggerEntity> entityRendererPipeline,
         AzLayerRenderer<UUID, FacehuggerEntity> layerRenderer
@@ -40,11 +44,24 @@ public class FacehuggerModelRenderer extends XenoModelRenderer<FacehuggerEntity>
         if (!(animatable.getVehicle() instanceof LivingEntity host)) {
             return;
         }
-        var data = EntityHeadData.get(host.getType());
+        var data = EntityHeadData.get(host);
         if (data == null) {
+            poseStack.translate(0.0F, HUG_OFFSET_Y, HUG_OFFSET_Z);
             return;
         }
         applyFaceRotations(animatable, poseStack, partialTick, host, data);
+    }
+
+    public static HeadWrap.Placement findPlacement(FacehuggerEntity facehugger) {
+        if (
+            !facehugger.isAttachedToHost() || !facehugger.isHuggingBigAnimal()
+                || !(facehugger.getVehicle() instanceof LivingEntity host)
+        ) {
+            return null;
+        }
+
+        var data = EntityHeadData.get(host);
+        return data == null ? null : data.wrap().map(wrap -> wrap.place(data)).orElse(null);
     }
 
     private void applyFaceRotations(
@@ -60,9 +77,21 @@ public class FacehuggerModelRenderer extends XenoModelRenderer<FacehuggerEntity>
 
         poseStack.rotate(Axis.YN.rotationDegrees(bodyYaw));
         poseStack.rotate(Axis.YN.rotationDegrees(headYaw));
+
+        var placement = findPlacement(facehugger);
+
+        if (placement != null) {
+            var wrap = data.wrap().orElseThrow();
+            poseStack.rotate(Axis.XP.rotationDegrees(wrap.followPitch() ? headPitch : 0.0F));
+            poseStack.translate(placement.tiltX() / 16.0F, placement.tiltY() / 16.0F, placement.tiltZ() / 16.0F);
+            poseStack.rotate(Axis.XP.rotationDegrees(wrap.pitch()));
+            poseStack.translate(placement.offsetX() / 16.0F, placement.offsetY() / 16.0F, placement.offsetZ() / 16.0F);
+            return;
+        }
+
         poseStack.rotate(Axis.XP.rotationDegrees(headPitch));
 
         var offsets = data.resolveOffsets(facehugger);
-        poseStack.translate(0, offsets.vertical(), offsets.face());
+        poseStack.translate(0, offsets.vertical() + HUG_OFFSET_Y, offsets.face() + HUG_OFFSET_Z);
     }
 }

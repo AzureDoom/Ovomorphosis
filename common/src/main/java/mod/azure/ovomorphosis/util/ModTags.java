@@ -23,6 +23,11 @@ public record ModTags() {
         CommonMod.modResource("weak_blocks")
     );
 
+    public static final TagKey<Block> HIVE_DIGGABLE = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("hive_diggable")
+    );
+
     public static final TagKey<Block> VENT_BLOCKS = TagKey.create(
         Registries.BLOCK,
         CommonMod.modResource("vent_blocks")
@@ -58,6 +63,11 @@ public record ModTags() {
         CommonMod.modResource("facehugger_blacklist")
     );
 
+    public static final TagKey<EntityType<?>> BIG_ANIMAL_HOSTS = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("big_animal_hosts")
+    );
+
     public static final TagKey<EntityType<?>> XENO_GRAB_BLACKLIST = TagKey.create(
         Registries.ENTITY_TYPE,
         CommonMod.modResource("xeno_grab_blacklist")
@@ -81,6 +91,11 @@ public record ModTags() {
     public static final TagKey<EntityType<?>> SCANNER_BLACKLIST = TagKey.create(
         Registries.ENTITY_TYPE,
         CommonMod.modResource("scanner_blacklist")
+    );
+
+    public static final TagKey<EntityType<?>> HIVE_ENEMIES = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("hive_enemies")
     );
 
     public static final TagKey<EntityType<?>> TARGET_BLACKLIST = TagKey.create(

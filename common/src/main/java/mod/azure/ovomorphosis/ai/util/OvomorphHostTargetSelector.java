@@ -3,9 +3,11 @@ package mod.azure.ovomorphosis.ai.util;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.sensing.TargetSensor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
 
 public final class OvomorphHostTargetSelector<E extends OvomorphEntity> implements TargetSensor.Selector<E> {
@@ -14,7 +16,7 @@ public final class OvomorphHostTargetSelector<E extends OvomorphEntity> implemen
     public LivingEntity findTarget(E egg, Blackboard blackboard) {
         var searchRange = CommonMod.getConfig().entityConfigs.ovomorphConfigs.ovomorphSearchRange;
         var current = blackboard.get(CommonBlackboardKeys.TARGET);
-        if (current != null && current.isAlive() && TargetingUtils.faceHuggerTest(egg, current)) {
+        if (current != null && current.isAlive() && canHatchFor(egg, current)) {
             var effectiveRangeSqr = current.isCrouching() ? 4.0 : (searchRange * searchRange);
             if (egg.distanceToSqr(current) <= effectiveRangeSqr) {
                 return current;
@@ -32,7 +34,7 @@ public final class OvomorphHostTargetSelector<E extends OvomorphEntity> implemen
                     var distSq = egg.distanceToSqr(candidate);
                     var effectiveRangeSqr = candidate.isCrouching() ? 4.0 : searchRangeSqr;
                     return distSq <= effectiveRangeSqr
-                        && TargetingUtils.faceHuggerTest(egg, candidate)
+                        && canHatchFor(egg, candidate)
                         && egg.hasLineOfSight(candidate);
                 }
             );
@@ -51,5 +53,15 @@ public final class OvomorphHostTargetSelector<E extends OvomorphEntity> implemen
             }
         }
         return nearest;
+    }
+
+    private boolean canHatchFor(E egg, LivingEntity host) {
+        return TargetingUtils.faceHuggerTest(egg, host)
+            && !(egg.level() instanceof ServerLevel level && OvomorphosisSavedData.findNearestHive(
+                level,
+                egg.blockPosition()
+            )
+                .filter(hive -> hive.hosts().isOffLimitsToEggs(host.getUUID(), level.getGameTime()))
+                .isPresent());
     }
 }

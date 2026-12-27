@@ -24,6 +24,7 @@
     "minecraft:structure_void",
     "minecraft:pink_petals",
     "#ovomorphosis:resin",
+    "ovomorphosis:resin_cache",
     {
       "id": "#avp_alien:resin",
       "required": false

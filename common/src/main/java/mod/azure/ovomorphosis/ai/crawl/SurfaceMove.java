@@ -7,5 +7,6 @@ public enum SurfaceMove {
     OUTER_CORNER,
     STEP_UP,
     FALL,
+    LEAP,
     SWIM
 }

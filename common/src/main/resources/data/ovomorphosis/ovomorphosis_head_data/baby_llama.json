@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:llama", "minecraft:trader_llama"],
+  "baby": true,
+  "size": [6, 11, 4],
+  "position": [-3, 11, -8],
+  "pivot": [0, 13, -4],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "snout_width": 3,
+    "snout_depth": 3,
+    "anchor": 9
+  }
+}

@@ -25,7 +25,7 @@ import mod.azure.ovomorphosis.util.ModTags;
  * Mirrors {@link mod.azure.ovomorphosis.entities.xenomorph.XenomorphTree} with the following capability differences:
  * <ul>
  * <li>No carry-to-web — {@code CarryToWebAction} is omitted entirely.</li>
- * <li>No resin placement — {@code PlaceResinAction} is omitted entirely.</li>
+ * <li>No resin placement — {@code BuildHiveAction} is omitted entirely.</li>
  * <li>No grab-and-execute — {@code GrabAndExecuteAction} is omitted entirely.</li>
  * </ul>
  * All other branches (dodge, flee, explosive flee, combat, lunge, movement, darkness, light destruction, wander/idle)
@@ -79,6 +79,7 @@ public class RunnerTree {
         var destroyLight = new DestroyLightSourceAction<RunnerEntity, AiGoalType>(5);
         var breakToTarget = new BreakToTargetAction<RunnerEntity>();
         var wander = new WanderAction<RunnerEntity, AiGoalType>(0.06D, 10, 6.0D, 60, 160, true);
+        var patrol = new PatrolHiveAction<RunnerEntity, AiGoalType>(10, 0.2D);
         var idle = new IdleAction<RunnerEntity, AiGoalType>(40, 100, 2);
         var sleep = new SleepAction<AiGoalType>(1200, 2400, 1200, 12);
 
@@ -156,7 +157,7 @@ public class RunnerTree {
             ) {
                 var memory = blackboard.get(AiKeys.HIVE_MEMORY);
                 var safeHaven = memory != null
-                    ? memory.findNearestOwnedWebCross(runner.level(), runner.blockPosition(), 80.0D)
+                    ? memory.findNearestOwnedWebCross(runner.level(), runner.blockPosition(), 128.0D)
                         .orElse(null)
                     : null;
                 if (safeHaven != null) {
@@ -269,10 +270,17 @@ public class RunnerTree {
                 if (sleep.canStart(runner, cooldowns) && runner.getRandom().nextFloat() < 0.15F) {
                     return BehaviorResult.run(sleep, 12);
                 }
+                if (PatrolHiveAction.canPatrol(runner, blackboard)) {
+                    return BehaviorResult.run(patrol, 10);
+                }
                 if (runner.getRandom().nextFloat() < 0.65F) {
                     return BehaviorResult.run(wander, 10);
                 }
                 return BehaviorResult.run(idle, 8);
+            }
+
+            if (PatrolHiveAction.canPatrol(runner, blackboard)) {
+                return BehaviorResult.run(patrol, 10);
             }
 
             return BehaviorResult.run(idle, 8);

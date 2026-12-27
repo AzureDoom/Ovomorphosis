@@ -24,6 +24,12 @@ public final class SurfaceNavigator {
         STUCK
     }
 
+    public enum LeapPhase {
+        NONE,
+        CROUCH,
+        FLIGHT
+    }
+
     private static final int MAX_EXPANSIONS = 12000;
 
     private static final int MIN_BUDGET = 800;
@@ -45,6 +51,14 @@ public final class SurfaceNavigator {
     private static final double STUCK_RANGE_SQR = 3.0D * 3.0D;
 
     private static final double RAISED_HEIGHT = 0.5D;
+
+    private static final double FACING_DISTANCE = 2.5D;
+
+    private static final float TURN_SPEED = 20.0F;
+
+    private static final int LEAP_REST_TICKS = 80;
+
+    private static final double COASTING_SPEED = 0.3D;
 
     private static final int STYLE_TICKS = 200;
 
@@ -104,6 +118,10 @@ public final class SurfaceNavigator {
 
     private boolean driven;
 
+    private long nextLeapTime;
+
+    private LeapPhase leapPhase = LeapPhase.NONE;
+
     private double followerHalf;
 
     private int followerHeight;
@@ -155,6 +173,18 @@ public final class SurfaceNavigator {
             return Result.MOVING;
         }
 
+        return switch (advanceFollower(speed)) {
+            case MOVING -> {
+                applyMotion();
+                yield Result.MOVING;
+            }
+            case FINISHED -> finishRoute();
+            case STUCK -> avoidCurrentNode();
+        };
+    }
+
+    private SurfaceFollower.Progress advanceFollower(double speed) {
+        var wasLeaping = follower.isLeaping();
         var progress = follower.tick(
             mob.getX(),
             mob.getY() + mob.getCrawlHalf(),
@@ -163,14 +193,50 @@ public final class SurfaceNavigator {
             mob.isCompact() ? Math.min(speed, mob.getMaxCrawlSpeed()) : speed
         );
 
-        return switch (progress) {
-            case MOVING -> {
-                applyMotion();
-                yield Result.MOVING;
-            }
-            case FINISHED -> finishRoute();
-            case STUCK -> avoidCurrentNode();
-        };
+        if (wasLeaping && !follower.isLeaping()) {
+            land();
+        }
+
+        updateLeapPhase();
+        return progress;
+    }
+
+    private void land() {
+        var landing = Direction.values()[follower.face()];
+
+        if (landing != Direction.DOWN) {
+            mob.setClinging(true, landing);
+            mob.setDeltaMovement(Vec3.atLowerCornerOf(landing.getUnitVec3i()).scale(HOLD_PULL));
+        } else {
+            mob.setDeltaMovement(0.0D, -FLOOR_PULL, 0.0D);
+        }
+    }
+
+    private void updateLeapPhase() {
+        var phase = follower == null
+            ? LeapPhase.NONE
+            : follower.isLeaping()
+                ? LeapPhase.FLIGHT
+                : follower.isCrouching() ? LeapPhase.CROUCH : LeapPhase.NONE;
+
+        if (phase == leapPhase) {
+            return;
+        }
+
+        leapPhase = phase;
+
+        if (phase == LeapPhase.FLIGHT) {
+            nextLeapTime = mob.level().getGameTime() + LEAP_REST_TICKS;
+        }
+
+        mob.onSurfaceLeap(phase);
+    }
+
+    private void cancelLeap() {
+        if (follower != null) {
+            follower.cancelLeap();
+            updateLeapPhase();
+        }
     }
 
     public void stop() {
@@ -183,6 +249,7 @@ public final class SurfaceNavigator {
     }
 
     public void release() {
+        cancelLeap();
         clearRoute();
 
         if (mob.isClinging()) {
@@ -232,6 +299,11 @@ public final class SurfaceNavigator {
 
         clearRoute();
 
+        if (follower != null && follower.isLeaping()) {
+            coast();
+            return;
+        }
+
         if (!mob.isClinging()) {
             tryStand();
             return;
@@ -251,9 +323,27 @@ public final class SurfaceNavigator {
         hold();
     }
 
+    private void coast() {
+        switch (advanceFollower(COASTING_SPEED)) {
+            case MOVING -> applyMotion();
+            case FINISHED -> clearRoute();
+            case STUCK -> abandonLeap();
+        }
+    }
+
+    private void abandonLeap() {
+        cancelLeap();
+        clearRoute();
+        grabSurface();
+    }
+
     private void prepareFollower() {
         var half = mob.getCrawlHalf();
         var height = Mth.ceil(mob.getUprightDimensions().height() - 0.05F);
+
+        if (follower != null && follower.isLeaping()) {
+            return;
+        }
 
         if (follower == null || Math.abs(followerHalf - half) > 0.02D || followerHeight != height) {
             followerHalf = half;
@@ -355,6 +445,7 @@ public final class SurfaceNavigator {
 
         searchedGoal = goal;
         awaitingRetry = false;
+        var routeStyle = chooseStyle(forcedStyle, now);
         search = new SurfacePathfinder(
             grid,
             start,
@@ -363,10 +454,14 @@ public final class SurfaceNavigator {
             goal.getZ(),
             radius,
             followerHeight,
-            chooseStyle(forcedStyle, now),
+            routeStyle,
             MAX_EXPANSIONS,
             avoided.keySet()
         );
+
+        if (mob.canLeapBetweenSurfaces() && routeStyle != SurfaceRouteStyle.CARRYING && now >= nextLeapTime) {
+            search.withLeaps(mob.getRandom().nextInt() | 1L);
+        }
     }
 
     private SurfaceRouteStyle chooseStyle(@Nullable SurfaceRouteStyle forcedStyle, long now) {
@@ -429,9 +524,15 @@ public final class SurfaceNavigator {
             SurfacePathfinder.key(node.x(), node.y(), node.z(), node.face()),
             mob.level().getGameTime() + AVOID_TICKS
         );
+        var midLeap = follower.isLeaping();
+        cancelLeap();
         clearRoute();
         grid.clear();
         repathCooldown = 0;
+
+        if (midLeap) {
+            grabSurface();
+        }
 
         if (mob.position().subtract(stuckPosition).lengthSqr() > STUCK_RANGE_SQR) {
             stuckCount = 0;
@@ -496,13 +597,21 @@ public final class SurfaceNavigator {
                 tryStand();
                 mob.setDeltaMovement(velocity.x, Math.min(0.0D, mob.getDeltaMovement().y), velocity.z);
             }
+            case LEAP -> {
+                settleIntoCube();
+                mob.setClinging(false, Direction.DOWN);
+                mob.setCompact(true);
+                mob.resetFallDistance();
+                mob.setDeltaMovement(velocity);
+                face(velocity);
+            }
             case SWIM -> {
                 if (mob.isClinging()) {
                     mob.setClinging(false, Direction.DOWN);
                 }
                 fitWhileSwimming();
                 mob.setDeltaMovement(velocity.x, velocity.y + 0.02D, velocity.z);
-                face(velocity);
+                faceAlongPath();
             }
         }
 
@@ -534,7 +643,7 @@ public final class SurfaceNavigator {
 
         var steered = MovementController.steerAwayFromDangerEntities(mob, new Vec3(velocity.x, 0.0D, velocity.z));
         mob.setDeltaMovement(steered.x, mob.getDeltaMovement().y, steered.z);
-        face(steered);
+        faceAlongPath();
     }
 
     private void cling(Direction attach, Vec3 velocity) {
@@ -547,7 +656,7 @@ public final class SurfaceNavigator {
 
         if (along.lengthSqr() > 1.0E-4D) {
             mob.setCrawlForward(along.normalize());
-            face(along);
+            faceAlongPath();
         }
     }
 
@@ -588,12 +697,21 @@ public final class SurfaceNavigator {
         return mob.level().noCollision(mob, box);
     }
 
+    private void faceAlongPath() {
+        var node = follower.ahead(mob.getX(), mob.getZ(), FACING_DISTANCE);
+
+        if (node != null) {
+            face(new Vec3(node.centerX() - mob.getX(), 0.0D, node.centerZ() - mob.getZ()).normalize());
+        }
+    }
+
     private void face(Vec3 movement) {
         if (movement.horizontalDistanceSqr() < 1.0E-4D) {
             return;
         }
 
-        var yaw = (float) (Mth.atan2(movement.z, movement.x) * Mth.RAD_TO_DEG) - 90.0F;
+        var wanted = (float) (Mth.atan2(movement.z, movement.x) * Mth.RAD_TO_DEG) - 90.0F;
+        var yaw = Mth.approachDegrees(mob.getYRot(), wanted, TURN_SPEED);
         mob.setYRot(yaw);
         mob.yBodyRot = yaw;
         mob.yHeadRot = yaw;
@@ -744,8 +862,15 @@ public final class SurfaceNavigator {
         search = null;
         partial = false;
 
-        if (follower != null && follower.hasPath()) {
+        if (follower == null || !follower.hasPath()) {
+            return;
+        }
+
+        if (follower.isLeaping()) {
+            follower.finishLeapOnly();
+        } else {
             follower.follow(List.of());
+            updateLeapPhase();
         }
     }
 }

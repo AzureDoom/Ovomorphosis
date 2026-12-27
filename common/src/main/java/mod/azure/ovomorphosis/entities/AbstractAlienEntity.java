@@ -14,6 +14,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
@@ -150,9 +151,20 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         return type.builtInRegistryHolder().is(ModTags.DANGER_ENTITIES);
     }
 
+    @Override
+    public @Nullable LivingEntity getControllingPassenger() {
+        return null;
+    }
+
     public boolean canClimbSurfaces() {
         return false;
     }
+
+    public boolean canLeapBetweenSurfaces() {
+        return false;
+    }
+
+    public void onSurfaceLeap(SurfaceNavigator.LeapPhase phase) {}
 
     public @Nullable SurfaceNavigator getSurfaceNavigator() {
         if (surfaceNavigator == null && this.canClimbSurfaces() && !this.level().isClientSide()) {
@@ -256,7 +268,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     @Override
     public void push(double x, double y, double z) {
-        if (!this.isOffFloor()) {
+        if (!this.isOffFloor() && this.getPassengers().isEmpty()) {
             super.push(x, y, z);
         }
     }

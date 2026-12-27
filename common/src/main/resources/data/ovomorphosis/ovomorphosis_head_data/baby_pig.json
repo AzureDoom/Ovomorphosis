@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:pig"],
+  "baby": true,
+  "size": [7, 6, 6],
+  "position": [-3.5, 4, -7],
+  "pivot": [0, 5, -2],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "snout_width": 3,
+    "snout_depth": 1,
+    "anchor": 3.75
+  }
+}

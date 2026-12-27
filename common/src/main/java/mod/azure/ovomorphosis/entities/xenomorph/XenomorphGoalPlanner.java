@@ -17,6 +17,8 @@ import java.util.Optional;
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
+import mod.azure.ovomorphosis.ai.hive.HiveStorage;
+import mod.azure.ovomorphosis.ai.hive.HostFinder;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.ai.util.TargetClassifier;
@@ -105,7 +107,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
      * Multiplier applied to straight-line distance to approximate the ordinary route's real cost for
      * {@link HiveMemory#findVentShortcut} — actual pathfinding winds around obstacles and (for a wall-crawler) through
      * tunnels, so straight-line distance alone understates it. This is a heuristic, not a literal A* node count; see
-     * {@code PlaceResinAction}/{@code HiveMemory} docs for why splicing vent edges into the real pathfinder wasn't
+     * {@code BuildHiveAction}/{@code HiveMemory} docs for why splicing vent edges into the real pathfinder wasn't
      * attempted.
      */
     private static final double ORDINARY_ROUTE_ESTIMATE_MULTIPLIER = 1.6D;
@@ -144,12 +146,23 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
      */
     private static final double BREACH_AWARENESS_RANGE = 48.0D;
 
-    /**
-     * Score bonus applied to EXPAND_HIVE when a nest breach is known (see {@code HiveMemory#recordBreach}). Pushes a
-     * typical idle hiveScore (~10-20) up to a level comparable to (but still below) typical combat/defense scores, so
-     * repair work reliably wins over idling/wandering without ever preempting an active fight.
-     */
-    private static final float BREACH_REPAIR_BONUS = 50f;
+    private static final float NEST_SCORE = 70f;
+
+    private static final float BREACH_SCORE = 70f;
+
+    private static final float TUNNEL_SCORE = 50f;
+
+    private static final float NEEDED_ROOM_BONUS = 10f;
+
+    private static final float CAPTURE_SEARCH_SCORE = 68f;
+
+    private static final float CAPTURE_COMMITTED_SCORE = 135f;
+
+    private static final int RECENT_ATTACK_TICKS = 100;
+
+    private static final int LAST_SEEN_MEMORY_TICKS = 600;
+
+    private static final double LAST_SEEN_REACHED_SQR = 3.0D * 3.0D;
 
     /** Squared distance at which the mob is considered to have "arrived" at its dark hideout. */
     private static final double DARK_HAVEN_ARRIVAL_RANGE_SQR = 6.0 * 6.0;
@@ -159,8 +172,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
     private static final float BOOST_INVEST = 40f;
 
     private static final float BOOST_LIGHTS = 50f;
-
-    private static final float BOOST_HIVE = 45f;
 
     private static final float BOOST_RETREAT = 60f;
 
@@ -219,10 +230,10 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         var nearWeb = memory != null
             && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 20.0D).isPresent();
         var hasWebInRange = memory != null
-            && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 80.0D).isPresent();
+            && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 128.0D).isPresent();
 
         var darkHaven = memory != null
-            ? memory.findNearestDarkOwnedWebCross(mob.level(), mob.blockPosition(), 80.0D, DARK_HAVEN_MAX_LIGHT)
+            ? memory.findNearestDarkOwnedWebCross(mob.level(), mob.blockPosition(), 128.0D, DARK_HAVEN_MAX_LIGHT)
             : Optional.<BlockPos>empty();
         var atDarkHaven = darkHaven.isPresent()
             && mob.blockPosition().distSqr(darkHaven.get()) <= DARK_HAVEN_ARRIVAL_RANGE_SQR;
@@ -245,7 +256,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         var ambushScore = 0f;
         var breakScore = 0f;
         var lightsScore = tooBright && nearbyLightBlock ? 35f : 0f;
-        var hiveScore = 10f;
         var defendScore = 0f;
         var retreatScore = 0f;
         var investigateScore = 0f;
@@ -263,9 +273,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
             if (targetIsRanged) {
                 huntScore -= 20f;
                 ambushScore += 25f;
-            }
-            if (targetIsIsolated && targetIsValidHost && !targetTooDangerous) {
-                hiveScore += 20f;
             }
             if (targetIsNearHive || nearWeb) {
                 defendScore = 85f;
@@ -357,13 +364,11 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
         var ventScore = ventRoute != null ? 150f : 0f;
 
+        forgetStaleSighting(mob, blackboard, tick);
+
         var lastSeenPos = blackboard.get(CommonBlackboardKeys.LAST_SEEN_POS);
         if (lastSeenPos != null && !hasTarget) {
             investigateScore = 35f;
-        }
-
-        if (!hasTarget && !tooBright) {
-            hiveScore = 20f;
         }
 
         if (tooBright && nearbyLightBlock) {
@@ -387,7 +392,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                         gfc.recordFailure(AiGoalType.AMBUSH_TARGET, tick, 120);
                     }
                     if (failedGoal == AiGoalType.EXPAND_HIVE) {
-                        hiveScore -= PENALTY_FAILED;
                         recordHiveStuckFailure(blackboard, gfc, tick);
                     }
                 }
@@ -399,7 +403,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 case FAILED_UNSUITABLE_CONDITIONS -> {
                     lightsScore += BOOST_LIGHTS;
                     if (failedGoal == AiGoalType.EXPAND_HIVE) {
-                        hiveScore -= PENALTY_FAILED;
                         wanderScore += 15f;
                         gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, 150);
                     } else {
@@ -408,12 +411,10 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                     }
                 }
                 case FAILED_NO_VALID_PLACEMENT -> {
-                    hiveScore -= PENALTY_FAILED;
                     wanderScore += 25f;
                     gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, 60);
                 }
                 case FAILED_MISSING_INFRASTRUCTURE -> {
-                    hiveScore += BOOST_HIVE;
                     gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, 120);
                 }
                 case FAILED_DANGER -> {
@@ -429,7 +430,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                         gfc.recordFailure(AiGoalType.HUNT_TARGET, tick, 40);
                     }
                     if (failedGoal == AiGoalType.EXPAND_HIVE) {
-                        hiveScore -= PENALTY_FAILED * 0.5f;
                         gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, 40);
                     }
                 }
@@ -461,7 +461,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         huntScore -= gfc.getPenalty(AiGoalType.HUNT_TARGET, tick);
         ambushScore -= gfc.getPenalty(AiGoalType.AMBUSH_TARGET, tick);
         breakScore -= gfc.getPenalty(AiGoalType.BREAK_OBSTACLE, tick);
-        hiveScore -= gfc.getPenalty(AiGoalType.EXPAND_HIVE, tick);
         lightsScore -= gfc.getPenalty(AiGoalType.KILL_LIGHTS, tick);
         retreatScore -= gfc.getPenalty(AiGoalType.RETREAT_TO_RESIN, tick);
         investigateScore -= gfc.getPenalty(AiGoalType.INVESTIGATE, tick);
@@ -500,13 +499,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         if (memory != null) {
             if (memory.hasFewHosts()) {
                 huntScore += 15f;
-                if (hasTarget && targetIsValidHost && !targetTooDangerous) {
-                    hiveScore += 15f;
-                }
-            }
-
-            if (memory.hasHostSurplusWithLittleResin()) {
-                hiveScore += 30f;
             }
 
             if (memory.isHeavilyIlluminated()) {
@@ -518,22 +510,27 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 huntScore += 10f;
             }
 
-            if (memory.isCrowded() && memory.hasRoomToExpand()) {
-                hiveScore += 20f;
-            }
-
-            switch (memory.nestMaturity()) {
-                case HATCHLING, GROWING -> hiveScore += 10f;
-                case THRIVING -> defendScore += 10f;
-                default -> {}
+            if (memory.nestMaturity() == HiveMemory.NestMaturity.THRIVING) {
+                defendScore += 10f;
             }
         }
 
         var nearestBreach = memory != null
             ? memory.findNearestPendingBreach(mob.level(), mob.blockPosition(), BREACH_AWARENESS_RANGE)
             : Optional.<BlockPos>empty();
-        if (nearestBreach.isPresent()) {
-            hiveScore += BREACH_REPAIR_BONUS;
+        var hiveScore = hasTarget
+            ? 0f
+            : scoreHive(mob, memory, cooldowns, nearestBreach.isPresent(), tick) - gfc.getPenalty(
+                AiGoalType.EXPAND_HIVE,
+                tick
+            );
+
+        var captureScore = criticalHealth || fireDangerActive || isUnderAttack(mob)
+            ? 0f
+            : scoreCapture(mob, memory, cooldowns, hasTarget ? target : null, tick);
+
+        if (captureScore >= CAPTURE_COMMITTED_SCORE) {
+            ventScore = 0f;
         }
 
         huntScore = Math.max(0f, huntScore);
@@ -577,6 +574,8 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 lureScore += HYSTERESIS_BONUS;
             } else if (activeGoalType.equals(AiGoalType.VENT_TRAVERSAL)) {
                 ventScore += HYSTERESIS_BONUS;
+            } else if (activeGoalType.equals(AiGoalType.CAPTURE_HOST) && captureScore > 0f) {
+                captureScore += HYSTERESIS_BONUS;
             }
         }
 
@@ -600,6 +599,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 new Candidate(AiGoalType.AMBUSH_FROM_DARKNESS, ambushFromDarknessScore),
                 new Candidate(AiGoalType.LURE_TARGET, lureScore),
                 new Candidate(AiGoalType.VENT_TRAVERSAL, ventScore),
+                new Candidate(AiGoalType.CAPTURE_HOST, captureScore),
             }
         ) {
             if (c.score() > best.score())
@@ -640,13 +640,13 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
             case EXPAND_HIVE -> {
                 urgency = GoalUrgency.LOW;
                 interruptible = true;
-                if (nearestBreach.isPresent()) {
-                    reason = "Repairing a breach in the nest";
-                    blackboard.set(AiKeys.HIVE_BREACH_DEST, nearestBreach.get());
-                } else {
-                    reason = "Expanding hive";
-                    blackboard.remove(AiKeys.HIVE_BREACH_DEST);
-                }
+                reason = nearestBreach.isPresent() ? "Repairing a breach in the nest" : "Expanding hive";
+                chosenTarget = null;
+            }
+            case CAPTURE_HOST -> {
+                urgency = GoalUrgency.NORMAL;
+                interruptible = true;
+                reason = "Fetching a host for the hive";
                 chosenTarget = null;
             }
             case DEFEND_HIVE -> {
@@ -664,7 +664,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 if (memory != null) {
                     chosenDest = darkHaven.isPresent()
                         ? darkHaven.get()
-                        : memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 80.0D).orElse(null);
+                        : memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 128.0D).orElse(null);
                 }
             }
             case INVESTIGATE -> {
@@ -742,7 +742,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         if (!mob.getPassengers().isEmpty())
             return XenoRole.CARRIER;
         return switch (chosen) {
-            case HUNT_TARGET -> XenoRole.HUNTER;
+            case HUNT_TARGET, CAPTURE_HOST -> XenoRole.HUNTER;
             case AMBUSH_TARGET, SEEK_DARKNESS,
                 AMBUSH_FROM_DARKNESS, LURE_TARGET -> XenoRole.STALKER;
             case VENT_TRAVERSAL -> hasTarget ? XenoRole.HUNTER : XenoRole.STALKER;
@@ -790,6 +790,94 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
         var duration = Math.min(HIVE_STUCK_MAX_COOLDOWN_TICKS, HIVE_STUCK_BASE_COOLDOWN_TICKS * streak);
         gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, duration);
+    }
+
+    private static boolean isUnderAttack(XenomorphEntity mob) {
+        var attacker = mob.getLastHurtByMob();
+        return attacker != null && attacker.isAlive()
+            && mob.tickCount - mob.getLastHurtByMobTimestamp() < RECENT_ATTACK_TICKS;
+    }
+
+    private static float scoreCapture(
+        XenomorphEntity mob,
+        HiveMemory memory,
+        CooldownTracker cooldowns,
+        LivingEntity target,
+        int tick
+    ) {
+        if (memory == null || !memory.isDomeComplete() || cooldowns.isOnCooldown(AiKeys.HOST_CAPTURE_PAUSE)) {
+            return 0f;
+        }
+
+        var use = memory.neededHost(mob.getUUID(), tick);
+
+        if (use == null) {
+            return 0f;
+        }
+
+        if (memory.hosts().isHunting(mob.getUUID(), tick)) {
+            return CAPTURE_COMMITTED_SCORE;
+        }
+
+        if (target != null) {
+            return HostFinder.isSuitable(mob, memory, target, use) ? CAPTURE_COMMITTED_SCORE : 0f;
+        }
+
+        return cooldowns.ready(AiKeys.HOST_SEARCH_COOLDOWN) ? CAPTURE_SEARCH_SCORE : 0f;
+    }
+
+    private static boolean hasCargoToStore(XenomorphEntity mob, HiveMemory memory, int tick) {
+        return memory.isDomeComplete() && !memory.isStorageFull(tick)
+            && mob.level() instanceof ServerLevel level
+            && (!mob.getCargo().isEmpty() || !HiveStorage.hasCache(level, memory));
+    }
+
+    private static float scoreHive(
+        XenomorphEntity mob,
+        HiveMemory memory,
+        CooldownTracker cooldowns,
+        boolean breached,
+        int tick
+    ) {
+        if (memory == null) {
+            return 0f;
+        }
+
+        if (breached) {
+            return BREACH_SCORE;
+        }
+
+        if (hasCargoToStore(mob, memory, tick)) {
+            return TUNNEL_SCORE;
+        }
+
+        if (cooldowns.isOnCooldown(AiKeys.HIVE_BUILD_COOLDOWN) || !memory.hasBuildWork(tick)) {
+            return 0f;
+        }
+
+        if (!memory.isDomeComplete()) {
+            return NEST_SCORE;
+        }
+
+        var needsRoom = memory.hasHostSurplusWithLittleResin() || memory.isCrowded() && memory.hasRoomToExpand();
+        return needsRoom ? TUNNEL_SCORE + NEEDED_ROOM_BONUS : TUNNEL_SCORE;
+    }
+
+    private static void forgetStaleSighting(XenomorphEntity mob, Blackboard blackboard, int tick) {
+        var seenAt = blackboard.get(CommonBlackboardKeys.LAST_SEEN_POS);
+
+        if (seenAt == null || blackboard.has(CommonBlackboardKeys.TARGET)) {
+            return;
+        }
+
+        var seenTick = blackboard.get(CommonBlackboardKeys.LAST_SEEN_TICK);
+
+        if (
+            seenTick == null || tick - seenTick > LAST_SEEN_MEMORY_TICKS
+                || mob.blockPosition().distSqr(seenAt) <= LAST_SEEN_REACHED_SQR
+        ) {
+            blackboard.remove(CommonBlackboardKeys.LAST_SEEN_POS);
+        }
     }
 
     private static boolean isTargetFacingMob(LivingEntity target, XenomorphEntity mob) {

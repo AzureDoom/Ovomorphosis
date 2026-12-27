@@ -1,0 +1,9 @@
+{
+  "entities": ["minecraft:piglin"],
+  "baby": true,
+  "size": [9, 6, 7],
+  "position": [-4.5, 9, -3],
+  "pivot": [0, 9, 0.5],
+  "vertical_offset": "-size_y / 2 - 0.125",
+  "face_offset": "size_z - 0.17"
+}

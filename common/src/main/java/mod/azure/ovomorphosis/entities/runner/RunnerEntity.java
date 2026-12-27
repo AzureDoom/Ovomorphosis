@@ -41,6 +41,7 @@ import java.util.function.BiConsumer;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.goap.*;
 import mod.azure.ovomorphosis.ai.util.*;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
@@ -177,7 +178,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     }
 
     private static boolean isIgnoredSource(@Nullable Entity source) {
-        if (source instanceof AbstractAlienEntity) {
+        if (TargetingUtils.isHiveAlly(source)) {
             return true;
         }
         return source instanceof Player player && (player.isCreative() || player.isSpectator());
@@ -238,13 +239,27 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     }
 
     @Override
+    public boolean canLeapBetweenSurfaces() {
+        return getPassengers().isEmpty();
+    }
+
+    @Override
+    public void onSurfaceLeap(SurfaceNavigator.LeapPhase phase) {
+        switch (phase) {
+            case CROUCH -> animationDispatcher.serverWindUp();
+            case FLIGHT -> animationDispatcher.serverInAir();
+            case NONE -> animationDispatcher.serverStopAttack();
+        }
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (!this.level().isClientSide()) {
             if (this.level() instanceof ServerLevel serverLevel) {
                 var hiveMemory = brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
 
-                if (hiveMemory == null) {
+                if (hiveMemory == null || tickCount % 100 == 0 && isHiveGone(serverLevel)) {
                     ensureHiveAssignment(serverLevel);
                 }
             }
@@ -396,6 +411,10 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     @Override
     protected boolean canRide(@NotNull Entity vehicle) {
         return false;
+    }
+
+    private boolean isHiveGone(ServerLevel level) {
+        return hiveId == null || OvomorphosisSavedData.findHiveById(level, hiveId) == null;
     }
 
     private void bindToHive(HiveMemory hive) {

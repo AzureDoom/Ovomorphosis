@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 
+import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 /**
@@ -105,7 +106,10 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
             lastSensedGameTick = current != null ? currentTick : Integer.MIN_VALUE;
         }
 
-        if (current != null && current.isAlive() && TargetingUtils.validTarget(mob).test(current)) {
+        if (
+            current != null && current.isAlive() && TargetingUtils.validTarget(mob).test(current)
+                && !isReserved(mob, blackboard, current)
+        ) {
             if (canSense(mob, current)) {
                 lastSensedGameTick = currentTick;
                 return current;
@@ -119,7 +123,7 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
             }
         }
 
-        var spotted = findVisibleCandidate(mob);
+        var spotted = findVisibleCandidate(mob, blackboard);
 
         if (spotted != null) {
             heardQueue.clear();
@@ -151,12 +155,12 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
      * Scans for the nearest valid candidate within {@link #range} that {@code mob} has direct line of sight to right
      * now. Replaces the old omniscient behavior of picking the nearest valid entity in range regardless of visibility.
      */
-    private LivingEntity findVisibleCandidate(E mob) {
+    private LivingEntity findVisibleCandidate(E mob, Blackboard blackboard) {
         var nearby = mob.level()
             .getEntitiesOfClass(
                 LivingEntity.class,
                 mob.getBoundingBox().inflate(range),
-                candidate -> isValidCandidate(mob, candidate)
+                candidate -> isValidCandidate(mob, candidate) && !isReserved(mob, blackboard, candidate)
             );
 
         LivingEntity closest = null;
@@ -172,6 +176,12 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
             }
         }
         return closest;
+    }
+
+    private static boolean isReserved(LivingEntity mob, Blackboard blackboard, LivingEntity candidate) {
+        var hive = blackboard.get(AiKeys.HIVE_MEMORY);
+        return hive != null
+            && hive.hosts().isReserved(candidate.getUUID(), mob.getUUID(), mob.level().getGameTime());
     }
 
     private boolean isValidCandidate(E mob, LivingEntity candidate) {

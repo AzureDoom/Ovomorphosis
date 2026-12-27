@@ -4,19 +4,32 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-import mod.azure.ovomorphosis.ai.actions.xenomorph.PlaceResinAction;
+import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.ai.hive.HiveBuilder;
+import mod.azure.ovomorphosis.ai.hive.HivePlanner;
+import mod.azure.ovomorphosis.ai.hive.HiveSection;
+import mod.azure.ovomorphosis.ai.hive.HostQuota;
+import mod.azure.ovomorphosis.entities.chestburster.ChestbursterEntity;
+import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
+import mod.azure.ovomorphosis.entities.runner.RunnerEntity;
 import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.infection.EggmorphTracker;
+import mod.azure.ovomorphosis.infection.InfectionManager;
 import mod.azure.ovomorphosis.registry.BlockRegistry;
+import mod.azure.ovomorphosis.util.MobUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
 /**
@@ -43,18 +56,12 @@ public final class HiveMemory {
 
     /**
      * Center of the shared hive dome. Claimed once, by whichever xenomorph first attempts to expand the hive with no
-     * existing structure recorded; every subsequent {@link PlaceResinAction} activation — by any xenomorph — builds
+     * existing structure recorded; every subsequent {@code BuildHiveAction} activation — by any xenomorph — builds
      * toward this same dome/tunnel network rather than each mob starting its own.
      */
     private BlockPos domeCenter = null;
 
-    /**
-     * Running count of dome-shell blocks successfully placed, used as a cheap completion proxy (see
-     * {@link PlaceResinAction}).
-     */
-    private int domeFillCount = 0;
-
-    /** Once {@code true}, {@link PlaceResinAction} switches from building the dome shell to extending tunnels. */
+    /** Once {@code true}, building moves on from the main chamber to tunnels and rooms. */
     private boolean domeComplete = false;
 
     /**
@@ -72,65 +79,132 @@ public final class HiveMemory {
      */
     private boolean everHadStructure = false;
 
-    /** Tunnels currently being carved outward from the dome. Persisted so tunnel state survives a chunk/mob reload. */
-    private final List<TunnelState> activeTunnels = new ArrayList<>();
+    private static final int PLAN_RETRY_TICKS = 600;
 
-    /**
-     * Mutable cursor for a single in-progress tunnel: where its tip currently is, which direction it's heading, and how
-     * many more steps it has before it terminates naturally.
-     */
-    public static final class TunnelState {
+    private static final int MAX_PARALLEL_TUNNELS = 3;
 
-        private BlockPos tip;
+    private final List<HiveSection> sections = new ArrayList<>();
 
-        private double dirX;
+    private final Map<HiveSection, HiveBuilder> builders = new HashMap<>();
 
-        private double dirY;
+    private long nextPlanTime = 0L;
 
-        private double dirZ;
+    private static final int CACHE_STAGE = 4;
 
-        private int remainingSteps;
+    private static final int STORAGE_RETRY_TICKS = 1200;
 
-        public TunnelState(BlockPos tip, double dirX, double dirY, double dirZ, int remainingSteps) {
-            this.tip = tip.immutable();
-            this.dirX = dirX;
-            this.dirY = dirY;
-            this.dirZ = dirZ;
-            this.remainingSteps = remainingSteps;
+    private final Map<UUID, BlockPos> posts = new HashMap<>();
+
+    private final HostQuota hosts = new HostQuota();
+
+    private long storageFullUntil = 0L;
+
+    public List<HiveSection> getSections() {
+        return Collections.unmodifiableList(sections);
+    }
+
+    public boolean hasSection(HiveSection.Kind kind) {
+        return countSections(kind) > 0;
+    }
+
+    public int countSections(HiveSection.Kind kind) {
+        var count = 0;
+        for (var section : sections) {
+            if (section.kind() == kind) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public boolean isPlannedInterior(BlockPos pos) {
+        for (var section : sections) {
+            if (section.isInterior(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasEverHadStructure() {
+        return everHadStructure;
+    }
+
+    public boolean hasRoomForStructure() {
+        var limit = CommonMod.getConfig().maxHiveStructureBlocks;
+        return limit <= 0 || structureBlockCount < limit;
+    }
+
+    public boolean hasBuildWork(long gameTime) {
+        if (!hasRoomForStructure()) {
+            return false;
         }
 
-        public BlockPos tip() {
-            return tip;
+        return !domeComplete
+            || !availableSections().isEmpty()
+            || gameTime >= nextPlanTime && countSections(HiveSection.Kind.TUNNEL) < HivePlanner.MAX_TUNNELS;
+    }
+
+    public @Nullable HiveBuilder claimBuilder(ServerLevel level, BlockPos worker, RandomSource random) {
+        var available = availableSections();
+
+        if (available.size() < wantedSections() && level.getGameTime() >= nextPlanTime) {
+            var planned = HivePlanner.plan(level, this, worker, random);
+
+            if (planned.isEmpty()) {
+                nextPlanTime = level.getGameTime() + PLAN_RETRY_TICKS;
+            } else {
+                sections.addAll(planned);
+                available = availableSections();
+            }
         }
 
-        public double dirX() {
-            return dirX;
+        HiveSection nearest = null;
+        var nearestDistance = Double.MAX_VALUE;
+
+        for (var section : available) {
+            var distance = section.workFront().distSqr(worker);
+
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = section;
+            }
         }
 
-        public double dirY() {
-            return dirY;
+        return nearest == null ? null : builders.computeIfAbsent(nearest, HiveBuilder::new);
+    }
+
+    public void finishSection(HiveSection section) {
+        builders.remove(section);
+
+        if (section.kind() == HiveSection.Kind.CHAMBER) {
+            domeComplete = true;
+        }
+    }
+
+    private int wantedSections() {
+        return domeComplete ? Math.clamp(xenoCount / 2, 1, MAX_PARALLEL_TUNNELS) : 1;
+    }
+
+    private List<HiveSection> availableSections() {
+        var available = new ArrayList<HiveSection>();
+
+        for (var i = 0; i < sections.size(); i++) {
+            var section = sections.get(i);
+            var ready = i == 0
+                || section.kind() == HiveSection.Kind.TUNNEL
+                || sections.get(i - 1).isFinished();
+
+            if (ready && !section.isFinished()) {
+                available.add(section);
+            }
         }
 
-        public double dirZ() {
-            return dirZ;
-        }
+        return available;
+    }
 
-        public int remainingSteps() {
-            return remainingSteps;
-        }
-
-        /** Advances the cursor to a new tip/direction and consumes one step of its remaining budget. */
-        public void advance(BlockPos newTip, double newDirX, double newDirY, double newDirZ) {
-            this.tip = newTip.immutable();
-            this.dirX = newDirX;
-            this.dirY = newDirY;
-            this.dirZ = newDirZ;
-            this.remainingSteps--;
-        }
-
-        public boolean isExhausted() {
-            return remainingSteps <= 0;
-        }
+    private Optional<HiveSection> mainChamber() {
+        return sections.stream().filter(section -> section.kind() == HiveSection.Kind.CHAMBER).findFirst();
     }
 
     /** Safety cap mirroring {@link #MAX_ENTRIES}; a hive's vent network is expected to stay well under this. */
@@ -140,9 +214,9 @@ public final class HiveMemory {
      * Transitive linking radius: two vent blocks within this many blocks of each other (directly, or through a chain of
      * other vent blocks each within range of the next) are considered part of the same vent network, and are therefore
      * valid entrance/exit pairs for each other. Deliberately generous relative to block-to-block adjacency since vent
-     * blocks placed during hive construction (see {@code PlaceResinAction}) won't always end up literally touching.
+     * blocks placed during hive construction (see {@code HiveBuilder}) won't always end up literally touching.
      */
-    public static final double VENT_LINK_RADIUS = 6.0D;
+    public static final double VENT_LINK_RADIUS = 16.0D;
 
     /**
      * Flat cost added to a vent route's distance estimate, representing the time/risk of the crawl-through itself. This
@@ -394,6 +468,15 @@ public final class HiveMemory {
         return Optional.of(new VentRoute(bestEntrance, bestExit));
     }
 
+    public List<BlockPos> getVentExits(BlockPos vent) {
+        var node = ventNodes.get(vent);
+        return node == null ? List.of() : node.linkedExits();
+    }
+
+    public Collection<BlockPos> getVentPositions() {
+        return Collections.unmodifiableSet(ventNodes.keySet());
+    }
+
     /** Vent positions known to this hive within {@code maxRange} of {@code origin} — used to place ambient rattle. */
     public Collection<BlockPos> getVentPositionsNear(BlockPos origin, double maxRange) {
         var maxRangeSq = maxRange * maxRange;
@@ -441,6 +524,10 @@ public final class HiveMemory {
         if (domeCenter == null) {
             domeCenter = pos.immutable();
         }
+    }
+
+    public void moveDomeCenter(BlockPos pos) {
+        domeCenter = pos.immutable();
     }
 
     /**
@@ -539,17 +626,6 @@ public final class HiveMemory {
     }
 
     /**
-     * Records that {@code count} dome-shell blocks were just placed, and flips {@link #isDomeComplete()} once the
-     * running total reaches {@code completionThreshold}.
-     */
-    public void recordDomeBlocksPlaced(int count, int completionThreshold) {
-        domeFillCount += count;
-        if (domeFillCount >= completionThreshold) {
-            domeComplete = true;
-        }
-    }
-
-    /**
      * Records that a resin structure block was just placed and now belongs to this hive. Called from
      * {@code AbstractResinBlock#onPlace} for every non-vent {@link ModTags#RESIN} block attributed to this hive.
      */
@@ -589,11 +665,6 @@ public final class HiveMemory {
         return everHadStructure && structureBlockCount <= 0 && ventNodes.isEmpty();
     }
 
-    /** @return the mutable list of tunnels currently being carved; callers may add/remove entries directly */
-    public List<TunnelState> getActiveTunnels() {
-        return activeTunnels;
-    }
-
     private static final double NEEDS_SCAN_RADIUS = 64.0D;
 
     private static final long NEEDS_RECOMPUTE_INTERVAL_TICKS = 100L;
@@ -609,8 +680,6 @@ public final class HiveMemory {
     private static final int ILLUMINATED_THRESHOLD = 8;
 
     private static final int CROWDED_POPULATION_THRESHOLD = 6;
-
-    private static final int EXPANSION_SECTORS = 8;
 
     private static final int THRIVING_XENO_THRESHOLD = 3;
 
@@ -641,8 +710,8 @@ public final class HiveMemory {
     /**
      * A single recorded hive breach — a dome-shell resin block that was removed (broken by a player, an explosion,
      * etc.). See {@link #recordBreach}/{@link #findNearestPendingBreach}. Recorded regardless of whether the dome is
-     * complete yet, though in practice it matters most post-completion — {@code PlaceResinAction} already re-fills any
-     * gap in the shell as a matter of course while the dome is still under construction.
+     * complete yet, though in practice it matters most post-completion — {@code HiveBuilder} already fills any gap in
+     * the shell as a matter of course while the dome is still under construction.
      */
     public record BreachRecord(
         BlockPos pos,
@@ -650,15 +719,6 @@ public final class HiveMemory {
     ) {}
 
     private static final int MAX_PENDING_BREACHES = 32;
-
-    /**
-     * A removed block only counts as a "nest breach" (as opposed to, say, a tunnel wall or something unrelated) if it's
-     * within this distance band of the dome center — matching {@code PlaceResinAction}'s own
-     * {@code DOME_RADIUS}/{@code DOME_SHELL_THICKNESS} band, widened slightly to tolerate imprecision. Tunnels aren't
-     * covered by this feature: they don't have a fixed, known shape the way the dome shell does, so there's no cheap
-     * way to tell "a tunnel wall is missing" from "this was never part of a tunnel to begin with".
-     */
-    private static final double BREACH_MIN_DIST_FROM_CENTER = 6.0D;
 
     private static final double BREACH_MAX_DIST_FROM_CENTER = 13.0D;
 
@@ -711,6 +771,7 @@ public final class HiveMemory {
         xenoCount = level.getEntitiesOfClass(XenomorphEntity.class, aabb).size();
         ovomorphCount = level.getEntitiesOfClass(OvomorphEntity.class, aabb).size();
         restrainedHostCount = EggmorphTracker.countActiveNear(level, domeCenter, NEEDS_SCAN_RADIUS);
+        hosts.updateCensus(takeCensus(level, aabb));
         hiveLightLevel = computeHiveLightLevel(level);
 
         evictStaleThreats(currentTick);
@@ -729,13 +790,96 @@ public final class HiveMemory {
      * @return {@code true} if the center was actually moved/re-cleared
      */
     private boolean revalidateDomeCenterIfNeeded(Level level) {
-        if (domeCenter == null || isOpenEnoughForCenter(level, domeCenter))
+        if (domeCenter == null || !sections.isEmpty() || isOpenEnoughForCenter(level, domeCenter))
             return false;
 
         var repaired = resolveOpenCenter(level, domeCenter);
         ensureCenterClear(level, repaired);
         domeCenter = repaired;
         return true;
+    }
+
+    private HostQuota.Census takeCensus(Level level, AABB area) {
+        var runners = 0;
+        var growing = 0;
+        var readyEggs = 0;
+        var looseHuggers = 0;
+
+        for (var entity : level.getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive)) {
+            if (entity instanceof RunnerEntity) {
+                runners++;
+            } else if (entity instanceof ChestbursterEntity) {
+                growing++;
+            } else if (entity instanceof OvomorphEntity egg) {
+                readyEggs += egg.isReadyToHatch() ? 1 : 0;
+            } else if (entity instanceof FacehuggerEntity facehugger) {
+                looseHuggers += facehugger.isInfertile() || facehugger.isAttachedToHost() ? 0 : 1;
+            } else if (TargetingUtils.isFacehuggerAttached(entity) || InfectionManager.isInfected(entity)) {
+                if (entity.getType().builtInRegistryHolder().is(ModTags.XENOMORPH_HOST)) {
+                    growing++;
+                } else {
+                    runners++;
+                }
+            }
+        }
+
+        return new HostQuota.Census(xenoCount, runners, growing, readyEggs, looseHuggers, restrainedHostCount);
+    }
+
+    public Map<UUID, BlockPos> posts() {
+        return posts;
+    }
+
+    public HostQuota hosts() {
+        return hosts;
+    }
+
+    public @Nullable HostQuota.Use neededHost(UUID hunter, long tick) {
+        var hunters = hasBuildWork(tick) ? (xenoCount + 1) / 2 : xenoCount < 4 ? xenoCount : xenoCount - 1;
+        return hosts.needed(
+            hunter,
+            tick,
+            eggTarget(),
+            CommonMod.getConfig().hiveTargetPopulation,
+            Math.max(1, hunters)
+        );
+    }
+
+    private int eggTarget() {
+        var config = CommonMod.getConfig();
+        return config.hiveTargetEggs + xenoCount * config.hiveEggsPerXenomorph;
+    }
+
+    @SuppressWarnings("deprecation")
+    public HostQuota.Use useFor(LivingEntity host, UUID hunter) {
+        if (!TargetingUtils.isFacehuggerHost(host) || MobUtils.hasBlockingHelmet(host)) {
+            return HostQuota.Use.EGGMORPH;
+        }
+
+        var config = CommonMod.getConfig();
+        return hosts.useFor(
+            hunter,
+            host.getType().builtInRegistryHolder().is(ModTags.XENOMORPH_HOST),
+            eggTarget(),
+            config.hiveTargetPopulation
+        );
+    }
+
+    public boolean hasEnoughEggs() {
+        var census = hosts.census();
+        return census.readyEggs() + census.restrained() >= eggTarget() + CommonMod.getConfig().hiveTargetEggs;
+    }
+
+    public boolean canPlaceCache() {
+        return mainChamber().filter(chamber -> chamber.stage() >= CACHE_STAGE).isPresent();
+    }
+
+    public void markStorageFull(long tick) {
+        storageFullUntil = tick + STORAGE_RETRY_TICKS;
+    }
+
+    public boolean isStorageFull(long tick) {
+        return tick < storageFullUntil;
     }
 
     private int computeHiveLightLevel(Level level) {
@@ -788,28 +932,8 @@ public final class HiveMemory {
         return hiveLightLevel > ILLUMINATED_THRESHOLD;
     }
 
-    /**
-     * Rough count of distinct horizontal compass sectors ({@value #EXPANSION_SECTORS} total) that currently have an
-     * active tunnel heading into them. This is necessarily an undercount of the hive's <em>total</em> explored
-     * territory — a finished or blocked tunnel is removed from {@link #activeTunnels} by {@link PlaceResinAction} once
-     * exhausted — but it's a cheap, self-correcting proxy for "does the hive still have obviously unclaimed directions
-     * to expand into right now" without needing separate persisted state.
-     */
-    private int exploredExpansionSectorCount() {
-        var sectors = new HashSet<Integer>();
-        for (var tunnel : activeTunnels) {
-            var angle = Math.atan2(tunnel.dirZ(), tunnel.dirX());
-            if (angle < 0)
-                angle += 2 * Math.PI;
-            var sector = (int) (angle / (2 * Math.PI / EXPANSION_SECTORS)) % EXPANSION_SECTORS;
-            sectors.add(sector);
-        }
-        return sectors.size();
-    }
-
-    /** {@code true} if there's at least one horizontal direction not currently claimed by an active tunnel. */
     public boolean hasRoomToExpand() {
-        return exploredExpansionSectorCount() < EXPANSION_SECTORS;
+        return countSections(HiveSection.Kind.TUNNEL) < HivePlanner.MAX_TUNNELS;
     }
 
     /**
@@ -848,23 +972,15 @@ public final class HiveMemory {
         return recentThreatCount(currentTick) >= SUSTAINED_ATTACK_THRESHOLD;
     }
 
-    /**
-     * Records that a dome-shell resin block at {@code pos} was removed — a nest breach — so a mob can be dispatched to
-     * repair it (see {@code XenomorphGoalPlanner}'s EXPAND_HIVE breach-repair boost and {@code XenomorphTree}'s
-     * travel-to-breach branch).
-     * <p>
-     * Silently ignored if the dome hasn't been claimed yet, or if {@code pos} isn't within the dome-shell distance band
-     * ({@link #BREACH_MIN_DIST_FROM_CENTER}-{@link #BREACH_MAX_DIST_FROM_CENTER} from {@link #domeCenter}) — this
-     * feature only covers the dome shell itself, not tunnels (see {@link #pendingBreaches}'s docs for why). Safe to
-     * call redundantly for the same position.
-     */
     public void recordBreach(Level level, BlockPos pos) {
-        if (domeCenter == null)
-            return;
+        var chamber = mainChamber().orElse(null);
 
-        var distFromCenter = Math.sqrt(pos.distSqr(domeCenter));
-        if (distFromCenter < BREACH_MIN_DIST_FROM_CENTER || distFromCenter > BREACH_MAX_DIST_FROM_CENTER)
+        if (
+            !domeComplete || chamber == null || chamber.isDoorway(pos) || !chamber.isLining(pos)
+                || isPlannedInterior(pos)
+        ) {
             return;
+        }
 
         var immutable = pos.immutable();
         for (var breach : pendingBreaches) {
@@ -878,6 +994,10 @@ public final class HiveMemory {
         pendingBreaches.addLast(new BreachRecord(immutable, level.getGameTime()));
     }
 
+    public void forgetBreach(BlockPos pos) {
+        pendingBreaches.removeIf(breach -> breach.pos().equals(pos));
+    }
+
     /**
      * Prunes any pending breach whose position has since been repaired (now genuinely resin again — see
      * {@link ModTags#RESIN}) or that no longer belongs to the dome-shell band at all (e.g. the dome was reset/moved),
@@ -886,6 +1006,7 @@ public final class HiveMemory {
     public Optional<BlockPos> findNearestPendingBreach(Level level, BlockPos origin, double maxRange) {
         pendingBreaches.removeIf(
             breach -> level.getBlockState(breach.pos()).is(ModTags.RESIN)
+                || level.getBlockState(breach.pos()).is(ModTags.VENT_BLOCKS)
                 || domeCenter == null
                 || Math.sqrt(breach.pos().distSqr(domeCenter)) > BREACH_MAX_DIST_FROM_CENTER
         );
@@ -919,7 +1040,7 @@ public final class HiveMemory {
             return NestMaturity.HATCHLING;
         if (!domeComplete)
             return NestMaturity.GROWING;
-        if (activeTunnels.isEmpty() && xenoCount < THRIVING_XENO_THRESHOLD)
+        if (!hasSection(HiveSection.Kind.TUNNEL) && xenoCount < THRIVING_XENO_THRESHOLD)
             return NestMaturity.ESTABLISHED;
         return NestMaturity.THRIVING;
     }
@@ -1036,22 +1157,15 @@ public final class HiveMemory {
         tag.put("blocks", list);
 
         tag.storeNullable("domeCenter", BlockPos.CODEC, domeCenter);
-        tag.putInt("domeFillCount", domeFillCount);
         tag.putBoolean("domeComplete", domeComplete);
         tag.putInt("structureBlockCount", structureBlockCount);
         tag.putBoolean("everHadStructure", everHadStructure);
 
-        var tunnelList = new ListTag();
-        for (var tunnel : activeTunnels) {
-            var entry = new CompoundTag();
-            entry.store("tip", BlockPos.CODEC, tunnel.tip());
-            entry.putDouble("dx", tunnel.dirX());
-            entry.putDouble("dy", tunnel.dirY());
-            entry.putDouble("dz", tunnel.dirZ());
-            entry.putInt("remaining", tunnel.remainingSteps());
-            tunnelList.add(entry);
+        var sectionList = new ListTag();
+        for (var section : sections) {
+            sectionList.add(section.save());
         }
-        tag.put("tunnels", tunnelList);
+        tag.put("sections", sectionList);
 
         tag.putInt("xenoCount", xenoCount);
         tag.putInt("ovomorphCount", ovomorphCount);
@@ -1100,27 +1214,19 @@ public final class HiveMemory {
 
         tag.read("domeCenter", BlockPos.CODEC).ifPresent(pos -> memory.domeCenter = pos.immutable());
 
-        memory.domeFillCount = tag.getIntOr("domeFillCount", 0);
         memory.domeComplete = tag.getBooleanOr("domeComplete", false);
         memory.structureBlockCount = tag.getIntOr("structureBlockCount", 0);
         memory.everHadStructure = tag.getBooleanOr("everHadStructure", false);
 
-        tag.getListOrEmpty("tunnels")
-            .compoundStream()
-            .forEach(
-                entry -> entry.read("tip", BlockPos.CODEC)
-                    .ifPresent(
-                        tip -> memory.activeTunnels.add(
-                            new TunnelState(
-                                tip,
-                                entry.getDoubleOr("dx", 0.0D),
-                                entry.getDoubleOr("dy", 0.0D),
-                                entry.getDoubleOr("dz", 0.0D),
-                                entry.getIntOr("remaining", 0)
-                            )
-                        )
-                    )
-            );
+        tag.getListOrEmpty("sections").compoundStream().map(HiveSection::load).forEach(section -> {
+            if (section != null) {
+                memory.sections.add(section);
+            }
+        });
+
+        if (memory.domeComplete && memory.domeCenter != null && !memory.hasSection(HiveSection.Kind.CHAMBER)) {
+            memory.sections.addFirst(HiveSection.finished(HiveSection.Kind.CHAMBER, memory.domeCenter));
+        }
 
         memory.xenoCount = tag.getIntOr("xenoCount", 0);
         memory.ovomorphCount = tag.getIntOr("ovomorphCount", 0);

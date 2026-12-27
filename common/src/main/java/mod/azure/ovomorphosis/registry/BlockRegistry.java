@@ -84,6 +84,18 @@ public class BlockRegistry {
         Item.Properties::useBlockDescriptionPrefix
     );
 
+    public static final Supplier<Block> RESIN_CACHE = registerBlock(
+        "resin_cache",
+        ResinCacheBlock::new,
+        BlockBehaviour.Properties.of().sound(BlockSoundSets.MOSS).strength(5.0f, 8.0f)
+    );
+
+    public static final Supplier<BlockItem> RESIN_CACHE_ITEM = ItemRegistry.registerItem(
+        "resin_cache",
+        properties -> new BlockItem(RESIN_CACHE.get(), properties),
+        Item.Properties::useBlockDescriptionPrefix
+    );
+
     static <T extends Block> Supplier<T> registerBlock(
         String blockName,
         Function<BlockBehaviour.Properties, T> factory,

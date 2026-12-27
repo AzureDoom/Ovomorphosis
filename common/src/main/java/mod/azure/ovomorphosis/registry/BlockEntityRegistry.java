@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import mod.azure.ovomorphosis.blocks.ResinCacheBlockEntity;
 import mod.azure.ovomorphosis.blocks.ResinWebBlockEntity;
 import mod.azure.ovomorphosis.services.XenoServices;
 
@@ -19,6 +20,14 @@ public class BlockEntityRegistry {
         () -> new BlockEntityType<>(
             ResinWebBlockEntity::new,
             Set.of(BlockRegistry.RESIN_WEB_CROSS.get())
+        )
+    );
+
+    public static final Supplier<BlockEntityType<ResinCacheBlockEntity>> RESIN_CACHE_BE = registerBlockEntity(
+        "resin_cache",
+        () -> new BlockEntityType<>(
+            ResinCacheBlockEntity::new,
+            Set.of(BlockRegistry.RESIN_CACHE.get())
         )
     );
 

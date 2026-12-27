@@ -23,6 +23,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.blocks.ResinWebBlockEntity;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
@@ -51,7 +52,11 @@ public final class EggmorphTracker {
     /** How often (in ticks) pending hosts are looked up. */
     private static final int PENDING_RESOLVE_INTERVAL = 10;
 
+    private static final Map<UUID, BlockPos> HELD = new ConcurrentHashMap<>();
+
     private static final double MOB_PULL_STRENGTH = 0.18D;
+
+    private static final double ESCAPE_RANGE_SQR = 2.0D * 2.0D;
 
     private static final double PLAYER_PULL_STRENGTH = 0.01D;
 
@@ -155,6 +160,7 @@ public final class EggmorphTracker {
                     .forEach(tracker -> tracker.entries.values().forEach(EggmorphTracker::releasePhysics))
             );
         ACTIVE.clear();
+        HELD.clear();
         PENDING.clear();
     }
 
@@ -170,6 +176,7 @@ public final class EggmorphTracker {
             var tracker = dimensionTrackers.remove(pos);
             if (tracker != null) {
                 tracker.entries.values().forEach(entry -> {
+                    HELD.remove(entry.entity.getUUID(), pos);
                     releasePhysics(entry);
                     sendClear(entry);
                 });
@@ -277,11 +284,23 @@ public final class EggmorphTracker {
             if (entry.phase == Phase.TRAPPED) {
                 tracker.trapEntity(living);
             }
+            HELD.put(living.getUUID(), pending.pos());
             tracker.entries.put(living.getUUID(), entry);
         }
     }
 
+    public static boolean isHeld(LivingEntity entity) {
+        return !HELD.isEmpty() && !(entity instanceof Player) && HELD.containsKey(entity.getUUID());
+    }
+
     public void onEntityInside(LivingEntity entity) {
+        var holder = HELD.get(entity.getUUID());
+
+        if (holder != null && !holder.equals(blockPos) || !isInsideBlock(entity)) {
+            return;
+        }
+
+        HELD.put(entity.getUUID(), blockPos);
         entries.computeIfAbsent(entity.getUUID(), id -> new Entry(entity, entity.isNoGravity()));
     }
 
@@ -292,6 +311,7 @@ public final class EggmorphTracker {
 
             if (entry.entity.isRemoved()) {
                 it.remove();
+                HELD.remove(entry.entity.getUUID(), blockPos);
                 parkIfUnloaded(entry);
                 continue;
             }
@@ -303,13 +323,18 @@ public final class EggmorphTracker {
                 releasePhysics(entry);
                 sendClear(entry);
                 it.remove();
+                HELD.remove(entry.entity.getUUID(), blockPos);
                 continue;
             }
 
-            if (!entry.entity.isAlive()) {
+            if (
+                !entry.entity.isAlive() || TargetingUtils.isFacehuggerAttached(entry.entity)
+                    || InfectionManager.isInfected(entry.entity)
+            ) {
                 releasePhysics(entry);
                 sendClear(entry);
                 it.remove();
+                HELD.remove(entry.entity.getUUID(), blockPos);
                 continue;
             }
 
@@ -323,10 +348,11 @@ public final class EggmorphTracker {
                 case SLOWING -> {
                     applySlow(entry.entity);
 
-                    if (!isInsideBlock(entry.entity)) {
+                    if (hasLeft(entry.entity)) {
                         releasePhysics(entry);
                         sendClear(entry);
                         it.remove();
+                        HELD.remove(entry.entity.getUUID(), blockPos);
                         break;
                     }
 
@@ -342,10 +368,11 @@ public final class EggmorphTracker {
                     }
                 }
                 case TRAPPED -> {
-                    if (!isInsideBlock(entry.entity)) {
+                    if (hasLeft(entry.entity)) {
                         releasePhysics(entry);
                         sendClear(entry);
                         it.remove();
+                        HELD.remove(entry.entity.getUUID(), blockPos);
                         break;
                     }
 
@@ -354,9 +381,13 @@ public final class EggmorphTracker {
                     if (entry.ticks >= CommonMod.getConfig().eggmorphTotalTicks) {
                         eggmorph(entry);
                         it.remove();
+                        HELD.remove(entry.entity.getUUID(), blockPos);
                     }
                 }
-                case DONE -> it.remove();
+                case DONE -> {
+                    it.remove();
+                    HELD.remove(entry.entity.getUUID(), blockPos);
+                }
             }
         }
     }
@@ -426,15 +457,27 @@ public final class EggmorphTracker {
             serverPlayer.needsSync = true;
             serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));
         } else {
-            Vec3 movement = toCenter.lengthSqr() > 0.01D
-                ? toCenter.normalize().scale(MOB_PULL_STRENGTH)
-                : Vec3.ZERO;
-            entity.setDeltaMovement(movement);
-            entity.needsSync = true;
+            pullToCenter(entity);
         }
     }
 
+    private void pullToCenter(LivingEntity entity) {
+        var offset = Vec3.atBottomCenterOf(blockPos).subtract(entity.position());
+        var distance = offset.length();
+
+        if (distance > 1.0E-3D) {
+            entity.setPos(entity.position().add(offset.scale(Math.min(1.0D, MOB_PULL_STRENGTH / distance))));
+        }
+
+        entity.setDeltaMovement(Vec3.ZERO);
+        entity.needsSync = true;
+    }
+
     private void trapEntity(LivingEntity entity) {
+        if (!(entity instanceof Player)) {
+            pullToCenter(entity);
+        }
+
         entity.setDeltaMovement(0, 0, 0);
         entity.fallDistance = 0F;
         entity.setNoGravity(true);
@@ -488,6 +531,15 @@ public final class EggmorphTracker {
         }
 
         entry.entity.hurt(DamageTypeRegistry.of(entry.entity.level(), DamageTypeRegistry.EGGMORPH), Float.MAX_VALUE);
+    }
+
+    private boolean hasLeft(LivingEntity entity) {
+        if (entity instanceof Player) {
+            return !isInsideBlock(entity);
+        }
+
+        return entity.isPassenger()
+            || entity.position().distanceToSqr(Vec3.atBottomCenterOf(blockPos)) > ESCAPE_RANGE_SQR;
     }
 
     private boolean isInsideBlock(LivingEntity entity) {

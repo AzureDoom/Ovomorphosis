@@ -14,6 +14,7 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +61,8 @@ public record EntityHeadData(
     Vec3 position,
     Vec3 pivot,
     OffsetExpression verticalOffset,
-    OffsetExpression faceOffset
+    OffsetExpression faceOffset,
+    Optional<HeadWrap> wrap
 ) {
 
     private static final double PIXEL = 1 / 16.0;
@@ -71,43 +73,53 @@ public record EntityHeadData(
             Vec3.CODEC.fieldOf("position").forGetter(EntityHeadData::position),
             Vec3.CODEC.fieldOf("pivot").forGetter(EntityHeadData::pivot),
             OffsetExpression.CODEC.fieldOf("vertical_offset").forGetter(EntityHeadData::verticalOffset),
-            OffsetExpression.CODEC.fieldOf("face_offset").forGetter(EntityHeadData::faceOffset)
+            OffsetExpression.CODEC.fieldOf("face_offset").forGetter(EntityHeadData::faceOffset),
+            HeadWrap.CODEC.optionalFieldOf("wrap").forGetter(EntityHeadData::wrap)
         ).apply(instance, EntityHeadData::new)
     ).xmap(raw -> raw.scaleGeometry(PIXEL), data -> data.scaleGeometry(16.0));
 
     public static final Codec<EntityHeadData> CODEC = MAP_CODEC.codec();
 
-    private static final StreamCodec<ByteBuf, Vec3> VEC3_STREAM_CODEC = StreamCodec.composite(
-        ByteBufCodecs.DOUBLE,
-        Vec3::x,
-        ByteBufCodecs.DOUBLE,
-        Vec3::y,
-        ByteBufCodecs.DOUBLE,
-        Vec3::z,
-        Vec3::new
-    );
-
     private static final StreamCodec<ByteBuf, OffsetExpression> EXPRESSION_STREAM_CODEC =
         ByteBufCodecs.STRING_UTF8.map(OffsetExpression::parse, OffsetExpression::source);
 
     public static final StreamCodec<ByteBuf, EntityHeadData> STREAM_CODEC = StreamCodec.composite(
-        VEC3_STREAM_CODEC,
+        HeadWrap.VEC3_STREAM_CODEC,
         EntityHeadData::size,
-        VEC3_STREAM_CODEC,
+        HeadWrap.VEC3_STREAM_CODEC,
         EntityHeadData::position,
-        VEC3_STREAM_CODEC,
+        HeadWrap.VEC3_STREAM_CODEC,
         EntityHeadData::pivot,
         EXPRESSION_STREAM_CODEC,
         EntityHeadData::verticalOffset,
         EXPRESSION_STREAM_CODEC,
         EntityHeadData::faceOffset,
+        ByteBufCodecs.optional(HeadWrap.STREAM_CODEC),
+        EntityHeadData::wrap,
         EntityHeadData::new
     );
 
     public static volatile Map<EntityType<?>, EntityHeadData> ENTITY_HEAD_DATA_BY_TYPE = Map.of();
 
+    public static volatile Map<EntityType<?>, EntityHeadData> BABY_HEAD_DATA_BY_TYPE = Map.of();
+
     public static @Nullable EntityHeadData get(EntityType<?> type) {
         return ENTITY_HEAD_DATA_BY_TYPE.get(type);
+    }
+
+    public static @Nullable EntityHeadData get(LivingEntity host) {
+        if (!host.isBaby()) {
+            return get(host.getType());
+        }
+
+        var baby = BABY_HEAD_DATA_BY_TYPE.get(host.getType());
+
+        if (baby != null) {
+            return baby;
+        }
+
+        var adult = get(host.getType());
+        return adult == null ? null : adult.scaleGeometry(host.getAgeScale());
     }
 
     public static @Nullable OffsetResult resolve(EntityType<?> hostType, Entity parasite) {
@@ -139,7 +151,8 @@ public record EntityHeadData(
             position.scale(factor),
             pivot.scale(factor),
             verticalOffset,
-            faceOffset
+            faceOffset,
+            factor == PIXEL || factor == 16.0D ? wrap : wrap.map(shape -> shape.scale((float) factor))
         );
     }
 
@@ -151,6 +164,7 @@ public record EntityHeadData(
     public record HeadDataFile(
         List<Identifier> entities,
         Optional<Identifier> entity,
+        boolean baby,
         EntityHeadData data
     ) {
 
@@ -158,6 +172,7 @@ public record EntityHeadData(
             instance -> instance.group(
                 Identifier.CODEC.listOf().optionalFieldOf("entities", List.of()).forGetter(HeadDataFile::entities),
                 Identifier.CODEC.optionalFieldOf("entity").forGetter(HeadDataFile::entity),
+                Codec.BOOL.optionalFieldOf("baby", false).forGetter(HeadDataFile::baby),
                 MAP_CODEC.forGetter(HeadDataFile::data)
             ).apply(instance, HeadDataFile::new)
         );
@@ -184,7 +199,8 @@ public record EntityHeadData(
             @NonNull ResourceManager rm,
             @NonNull ProfilerFiller profiler
         ) {
-            Map<EntityType<?>, EntityHeadData> map = new HashMap<>();
+            Map<EntityType<?>, EntityHeadData> adults = new HashMap<>();
+            Map<EntityType<?>, EntityHeadData> babies = new HashMap<>();
             for (var entry : files.entrySet()) {
                 var file = entry.getKey();
                 var parsed = entry.getValue();
@@ -195,13 +211,14 @@ public record EntityHeadData(
                         CommonMod.LOGGER.warn("Head data {}: unknown entity type {}, skipping", file, entityId);
                         continue;
                     }
-                    if (map.put(type.get(), parsed.data()) != null) {
+                    if ((parsed.baby() ? babies : adults).put(type.get(), parsed.data()) != null) {
                         CommonMod.LOGGER.warn("Head data {}: {} defined more than once, overriding", file, entityId);
                     }
                 }
             }
-            ENTITY_HEAD_DATA_BY_TYPE = Map.copyOf(map);
-            CommonMod.LOGGER.info("Loaded {} entity head data entries", map.size());
+            ENTITY_HEAD_DATA_BY_TYPE = Map.copyOf(adults);
+            BABY_HEAD_DATA_BY_TYPE = Map.copyOf(babies);
+            CommonMod.LOGGER.info("Loaded {} adult and {} baby head data entries", adults.size(), babies.size());
         }
     }
 }

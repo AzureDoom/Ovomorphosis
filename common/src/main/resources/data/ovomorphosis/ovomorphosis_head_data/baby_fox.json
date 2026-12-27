@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:fox"],
+  "baby": true,
+  "size": [6, 5, 5],
+  "position": [-3, 3, -5],
+  "pivot": [0, 5.875, 0.125],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "snout_width": 2,
+    "snout_depth": 2,
+    "anchor": 3.1
+  }
+}

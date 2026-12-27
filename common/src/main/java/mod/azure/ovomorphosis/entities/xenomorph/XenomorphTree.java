@@ -6,7 +6,9 @@ import com.azure.azurecortex.api.behavior.BehaviorNode;
 import com.azure.azurecortex.api.behavior.BehaviorResult;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
+import com.azure.azurecortex.runtime.CooldownTracker;
 import com.azure.azurecortex.runtime.InterruptCategory;
+import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 
 import java.util.List;
@@ -16,6 +18,7 @@ import mod.azure.ovomorphosis.ai.actions.*;
 import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
+import mod.azure.ovomorphosis.ai.hive.HostQuota;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.util.ModTags;
@@ -65,11 +68,9 @@ public class XenomorphTree {
     /** Squared distance at which a mob heading for a vent entrance is considered to have arrived at it. */
     private static final double VENT_ARRIVAL_RANGE_SQR = 2.0 * 2.0;
 
-    /**
-     * Squared distance at which a mob heading for a known nest breach is considered close enough for PlaceResinAction's
-     * own local candidate scan to pick it up (that scan's LOCAL_SCAN_RADIUS is 16, so this is comfortably inside that).
-     */
-    private static final double BREACH_ARRIVAL_RANGE_SQR = 10.0 * 10.0;
+    private static final double BUILDER_HEARING_SQR = 16.0D * 16.0D;
+
+    private static final int BUILDER_NOISE_COOLDOWN = 600;
 
     public static BehaviorNode<XenomorphEntity, AiGoalType> create() {
         var dodge = new DodgeProjectileAction<XenomorphEntity, AiGoalType>(130);
@@ -116,16 +117,29 @@ public class XenomorphTree {
             x -> x.animationDispatcher.serverStopAttack()
         );
 
+        var captureHost = new CaptureHostAction<XenomorphEntity>(
+            112,
+            x -> x.animationDispatcher.serverCarry(),
+            x -> x.animationDispatcher.serverStopAttack()
+        );
+
         var meleeAttacks = List.of(
             new AttackProfile<>("tail_attack", tailPunish, "tail_attack", 0.0D, 1.8D, 110),
             new AttackProfile<>("swipe_combo", swipeCombo, "swipe_combo", 0.0D, 2.5D, 100)
         );
 
-        var placeResin = new PlaceResinAction<XenomorphEntity, AiGoalType>(3, 100);
+        var buildHive = new BuildHiveAction<XenomorphEntity>(
+            9,
+            0.32D,
+            x -> x.animationDispatcher.serverDig(),
+            x -> x.animationDispatcher.serverStopAttack()
+        );
+        var investigatedNoise = new BlockPos[1];
         var ventTraversal = new VentTraversalAction<XenomorphEntity, AiGoalType>(90);
         var destroyLight = new DestroyLightSourceAction<XenomorphEntity, AiGoalType>(5);
         var breakToTarget = new BreakToTargetAction<XenomorphEntity>();
         var wander = new WanderAction<XenomorphEntity, AiGoalType>(0.08D, 10, 6.0D, 60, 160, true);
+        var patrol = new PatrolHiveAction<XenomorphEntity, AiGoalType>(10, 0.2D);
         var idle = new IdleAction<XenomorphEntity, AiGoalType>(40, 100, 2);
 
         return (xenomorph, blackboard, cooldowns) -> {
@@ -200,16 +214,20 @@ public class XenomorphTree {
                     ? memory.findNearestDarkOwnedWebCross(
                         xenomorph.level(),
                         xenomorph.blockPosition(),
-                        80.0D,
+                        128.0D,
                         DARK_HAVEN_MAX_LIGHT
                     )
-                        .or(() -> memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 80.0D))
+                        .or(() -> memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 128.0D))
                         .orElse(null)
                     : null;
                 if (safeHaven != null) {
                     blackboard.set(CommonBlackboardKeys.DESTINATION, safeHaven);
                     return BehaviorResult.runEmergency(destinationMove, 122);
                 }
+            }
+
+            if (CaptureHostAction.isHoldingHost(xenomorph)) {
+                return BehaviorResult.run(captureHost, 112);
             }
 
             if (goalType == AiGoalType.RETREAT_TO_RESIN) {
@@ -245,10 +263,28 @@ public class XenomorphTree {
             }
 
             if (
+                goalType == AiGoalType.CAPTURE_HOST && cooldowns.ready(AiKeys.HOST_CAPTURE_PAUSE)
+                    && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(captureHost, 112);
+            }
+
+            if (
                 goalType == AiGoalType.SEEK_DARKNESS
                     || (goalType == AiGoalType.AMBUSH_FROM_DARKNESS && currentTarget == null)
             ) {
                 return BehaviorResult.run(wander, 11);
+            }
+
+            if (
+                goalType == AiGoalType.EXPAND_HIVE && currentTarget == null
+                    && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                if (!isWorthLeavingWork(xenomorph, blackboard, cooldowns, investigatedNoise)) {
+                    blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                    return BehaviorResult.run(buildHive, 9);
+                }
             }
 
             var destination = blackboard.get(CommonBlackboardKeys.DESTINATION);
@@ -280,7 +316,8 @@ public class XenomorphTree {
                 var defending = goalType == AiGoalType.DEFEND_HIVE;
 
                 if (
-                    canReachVert && inMeleeRange && !dangerTarget
+                    canReachVert && inMeleeRange && !dangerTarget && !cannotGrab
+                        && TargetingUtils.isFacehuggerHost(currentTarget)
                         && (defending || (cooldowns.ready(AiKeys.CARRY_COOLDOWN)
                             && cooldowns.ready(AiKeys.GRAB_COOLDOWN)
                             && cooldowns.ready("swipe_combo")))
@@ -291,8 +328,12 @@ public class XenomorphTree {
                     }
                 }
 
+                var executionHive = blackboard.get(AiKeys.HIVE_MEMORY);
+                var usefulAlive = executionHive != null
+                    && executionHive.useFor(currentTarget, xenomorph.getUUID()) == HostQuota.Use.IMPREGNATE;
+
                 if (
-                    !dangerTarget && !cannotGrab && canReachVert && inMeleeRange
+                    !dangerTarget && !cannotGrab && !usefulAlive && canReachVert && inMeleeRange
                         && (defending || (cooldowns.ready(AiKeys.GRAB_COOLDOWN) && combatCoolsFree))
                         && xenomorph.getRandom().nextFloat() < CommonMod
                             .getConfig().entityConfigs.xenomorphConfigs.xenoExecuteChance
@@ -353,17 +394,6 @@ public class XenomorphTree {
                 return BehaviorResult.run(swim, 200);
             }
 
-            if (goalType == AiGoalType.EXPAND_HIVE) {
-                var breachDest = blackboard.get(AiKeys.HIVE_BREACH_DEST);
-                if (breachDest != null) {
-                    var closeEnough = xenomorph.blockPosition().distSqr(breachDest) <= BREACH_ARRIVAL_RANGE_SQR;
-                    if (!closeEnough) {
-                        blackboard.set(CommonBlackboardKeys.DESTINATION, breachDest);
-                        return BehaviorResult.run(destinationMove, 9);
-                    }
-                }
-            }
-
             if (
                 goalType == AiGoalType.KILL_LIGHTS
                     || (cooldowns.ready(AiKeys.LIGHT_SCAN_COOLDOWN)
@@ -372,13 +402,8 @@ public class XenomorphTree {
                 return BehaviorResult.run(destroyLight, 10);
             }
 
-            if (
-                goalType == AiGoalType.EXPAND_HIVE
-                    || (cooldowns.ready(AiKeys.RESIN_PLACE_COOLDOWN)
-                        && xenomorph.getRandom().nextFloat() < 0.75F
-                        && !xenomorph.isClinging())
-            ) {
-                return BehaviorResult.run(placeResin, 9);
+            if (PatrolHiveAction.canPatrol(xenomorph, blackboard)) {
+                return BehaviorResult.run(patrol, 10);
             }
 
             if (!cooldowns.isOnCooldown(CommonBlackboardKeys.PASSIVE_DECISION)) {
@@ -393,6 +418,34 @@ public class XenomorphTree {
         };
     }
 
+    private static boolean isWorthLeavingWork(
+        XenomorphEntity xenomorph,
+        Blackboard blackboard,
+        CooldownTracker cooldowns,
+        BlockPos[] investigatedNoise
+    ) {
+        var noise = blackboard.get(CommonBlackboardKeys.DESTINATION);
+
+        if (noise == null) {
+            return false;
+        }
+
+        if (noise.equals(investigatedNoise[0])) {
+            return true;
+        }
+
+        if (
+            cooldowns.isOnCooldown(AiKeys.HIVE_NOISE_COOLDOWN)
+                || noise.distSqr(xenomorph.blockPosition()) > BUILDER_HEARING_SQR
+        ) {
+            return false;
+        }
+
+        investigatedNoise[0] = noise;
+        cooldowns.set(AiKeys.HIVE_NOISE_COOLDOWN, BUILDER_NOISE_COOLDOWN);
+        return true;
+    }
+
     private enum CombatVerdict {
         CARRY,
         KILL
@@ -400,11 +453,24 @@ public class XenomorphTree {
 
     private static CombatVerdict evaluateCarryOrKill(XenomorphEntity xenomorph, Blackboard blackboard) {
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
+
+        var target = blackboard.get(CommonBlackboardKeys.TARGET);
+        var wanted = memory != null && target != null
+            && memory.useFor(target, xenomorph.getUUID()) == HostQuota.Use.IMPREGNATE;
+
+        if (wanted) {
+            return CombatVerdict.CARRY;
+        }
+
+        if (memory != null && memory.hasEnoughEggs()) {
+            return CombatVerdict.KILL;
+        }
+
         var configCarryChance = CommonMod.getConfig().entityConfigs.xenomorphConfigs.xenoCarryToResinChance;
 
         var webDistSq = Double.MAX_VALUE;
         if (memory != null) {
-            var nearest = memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 80.0D);
+            var nearest = memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 128.0D);
             if (nearest.isPresent())
                 webDistSq = xenomorph.blockPosition().distSqr(nearest.get());
         }

@@ -21,7 +21,9 @@ import net.minecraft.world.phys.Vec3;
 import mod.azure.ovomorphosis.ai.actions.MoveToTargetAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
+import mod.azure.ovomorphosis.ai.hive.HiveStorage;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.CargoCarrier;
 import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -205,7 +207,13 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
 
         if (breakProgress >= 1f) {
             level.destroyBlockProgress(breakId, targetBlock, -1);
-            level.destroyBlock(targetBlock, true, mob);
+
+            if (mob instanceof CargoCarrier) {
+                HiveStorage.collect(serverLevel, mob, targetBlock, state);
+                level.destroyBlock(targetBlock, false, mob);
+            } else {
+                level.destroyBlock(targetBlock, true, mob);
+            }
             breakProgress = 0f;
             blackboard.remove(AiKeys.BREAK_TO_TARGET_TRIGGER);
 

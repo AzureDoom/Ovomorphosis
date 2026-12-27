@@ -22,7 +22,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.*;
 import net.minecraft.world.level.storage.ValueInput;
@@ -48,20 +51,24 @@ import java.util.function.BiConsumer;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.goap.*;
 import mod.azure.ovomorphosis.ai.util.*;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.AlienHitboxes;
+import mod.azure.ovomorphosis.entities.CargoCarrier;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
 
-public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
+public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder, CargoCarrier {
 
     private static final double MAX_CRAWL_SPEED = 0.24D;
 
     private static final AzHitboxSet HITBOXES = AlienHitboxes.drone();
+
+    private final SimpleContainer cargo = new SimpleContainer(27);
 
     @Nullable
     private UUID hiveId;
@@ -161,7 +168,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         var source = context.sourceEntity();
 
-        if (source instanceof AbstractAlienEntity) {
+        if (TargetingUtils.isHiveAlly(source)) {
             return false;
         }
 
@@ -222,7 +229,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             if (this.level() instanceof ServerLevel serverLevel) {
                 var hiveMemory = brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
 
-                if (hiveMemory == null) {
+                if (hiveMemory == null || tickCount % 100 == 0 && isHiveGone(serverLevel)) {
                     ensureHiveAssignment(serverLevel);
                 }
             }
@@ -362,6 +369,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         super.addAdditionalSaveData(tag);
         tag.putFloat("growth", getGrowth());
         tag.putBoolean("isExecuting", this.isExecuting());
+        ContainerHelper.saveAllItems(tag.child("Cargo"), cargo.getItems());
         if (hiveId != null) {
             tag.store("HiveId", UUIDUtil.CODEC, hiveId);
         }
@@ -372,6 +380,9 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         super.readAdditionalSaveData(tag);
         this.setGrowth(tag.getFloatOr("growth", 0));
         this.setIsExecuting(tag.getBooleanOr("isExecuting", false));
+        this.setNoGravity(false);
+        cargo.clearContent();
+        tag.child("Cargo").ifPresent(items -> ContainerHelper.loadAllItems(items, cargo.getItems()));
 
         if (tag.read("HiveId", UUIDUtil.CODEC).isPresent()) {
             this.hiveId = tag.read("HiveId", UUIDUtil.CODEC).get();
@@ -452,6 +463,20 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     }
 
     @Override
+    public boolean canLeapBetweenSurfaces() {
+        return getPassengers().isEmpty();
+    }
+
+    @Override
+    public void onSurfaceLeap(SurfaceNavigator.LeapPhase phase) {
+        switch (phase) {
+            case CROUCH -> animationDispatcher.serverWindUp();
+            case FLIGHT -> animationDispatcher.serverInAir();
+            case NONE -> animationDispatcher.serverStopAttack();
+        }
+    }
+
+    @Override
     public boolean doHurtTarget(@NonNull ServerLevel serverLevel, @NotNull Entity target) {
         if (
             CommonMod.getConfig().entityConfigs.xenomorphConfigs.enableXenomorphItemSlap &&
@@ -464,6 +489,24 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         this.heal(1.0833F);
         return super.doHurtTarget(serverLevel, target);
+    }
+
+    @Override
+    public SimpleContainer getCargo() {
+        return cargo;
+    }
+
+    @Override
+    protected void dropEquipment(@NotNull ServerLevel level) {
+        super.dropEquipment(level);
+
+        for (var stack : cargo.removeAllItems()) {
+            Block.popResource(level, blockPosition(), stack);
+        }
+    }
+
+    private boolean isHiveGone(ServerLevel level) {
+        return hiveId == null || OvomorphosisSavedData.findHiveById(level, hiveId) == null;
     }
 
     private void bindToHive(HiveMemory hive) {

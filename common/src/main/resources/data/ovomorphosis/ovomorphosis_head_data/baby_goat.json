@@ -1,0 +1,13 @@
+{
+  "entities": ["minecraft:goat"],
+  "baby": true,
+  "size": [4, 4, 6],
+  "position": [-2, 8.5, -9],
+  "pivot": [0, 10.5, -3],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "anchor": 2.5,
+    "pitch": 25
+  }
+}

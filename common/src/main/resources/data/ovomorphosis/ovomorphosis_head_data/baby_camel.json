@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:camel"],
+  "baby": true,
+  "size": [5, 9, 5],
+  "position": [-2.5, 19, -15],
+  "pivot": [0, 16, -7.5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "snout_width": 5,
+    "snout_depth": 3,
+    "anchor": 8
+  }
+}

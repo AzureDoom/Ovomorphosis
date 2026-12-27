@@ -1,6 +1,7 @@
 package mod.azure.ovomorphosis.ai.crawl;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
@@ -8,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
 import mod.azure.ovomorphosis.util.ModTags;
 
 public final class LevelSurfaceGrid extends SurfaceGrid {
@@ -18,6 +20,8 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
 
     private static final double MAX_FLUSH_FLOOR = 0.1D;
 
+    private static final double EGG_RANGE = 24.0D;
+
     private static final double SMALL_BODY_WIDTH = 0.5D;
 
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -27,6 +31,10 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
     private final Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
 
     private final Long2ByteOpenHashMap supports = new Long2ByteOpenHashMap();
+
+    private final LongOpenHashSet eggs = new LongOpenHashSet();
+
+    private boolean eggsKnown;
 
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
@@ -39,6 +47,7 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
     public void clear() {
         cells.clear();
         supports.clear();
+        eggsKnown = false;
     }
 
     @Override
@@ -79,7 +88,7 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
         var state = level.getBlockState(cursor);
 
         if (state.isAir()) {
-            return OPEN;
+            return isBlockedByEgg(x, y, z) ? HAZARD : OPEN;
         }
 
         if (state.is(ModTags.DANGER_BLOCKS)) {
@@ -107,6 +116,32 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
         }
 
         return SOLID;
+    }
+
+    private boolean isBlockedByEgg(int x, int y, int z) {
+        if (!eggsKnown) {
+            findEggs();
+        }
+
+        return !eggs.isEmpty() && eggs.contains(BlockPos.asLong(x, y, z));
+    }
+
+    private void findEggs() {
+        eggsKnown = true;
+        eggs.clear();
+
+        for (
+            var egg : mob.level()
+                .getEntitiesOfClass(
+                    OvomorphEntity.class,
+                    mob.getBoundingBox().inflate(EGG_RANGE),
+                    OvomorphEntity::isAlive
+                )
+        ) {
+            if (egg != (Object) mob && !egg.getBoundingBox().intersects(mob.getBoundingBox())) {
+                eggs.add(egg.blockPosition().asLong());
+            }
+        }
     }
 
     private boolean isEmptyAbove(Level level, int x, int y, int z) {

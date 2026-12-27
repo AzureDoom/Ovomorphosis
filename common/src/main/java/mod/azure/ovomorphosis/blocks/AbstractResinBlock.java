@@ -138,7 +138,7 @@ public abstract class AbstractResinBlock extends Block {
     ) {
         if (
             !level.isClientSide()
-                && !state.is(state.getBlock())
+                && !level.getBlockState(pos).is(state.getBlock())
                 && state.is(ModTags.RESIN)
                 && level instanceof ServerLevel serverLevel
         ) {

@@ -1,0 +1,12 @@
+{
+  "entities": ["minecraft:sheep"],
+  "baby": true,
+  "size": [5, 5, 5],
+  "position": [-2.5, 8, -6],
+  "pivot": [0, 8.5, -2.5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "anchor": 3.1
+  }
+}

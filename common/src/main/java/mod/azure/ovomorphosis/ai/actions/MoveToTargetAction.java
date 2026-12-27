@@ -266,7 +266,7 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
                 LivingEntity.class,
                 mob.getBoundingBox().inflate(0.2D).move(movement.x, 0.0D, movement.z),
                 entity -> entity != mob && entity != target && entity.isAlive()
-                    && !(entity instanceof AbstractAlienEntity)
+                    && !TargetingUtils.isHiveAlly(entity)
             );
 
         for (var blocker : blockers) {
