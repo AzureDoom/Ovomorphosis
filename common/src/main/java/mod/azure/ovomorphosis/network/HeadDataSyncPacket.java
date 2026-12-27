@@ -18,27 +18,32 @@ public class HeadDataSyncPacket extends AbstractPacket {
 
     private final Map<EntityType<?>, EntityHeadData> heads;
 
-    public HeadDataSyncPacket(Map<EntityType<?>, EntityHeadData> heads) {
+    private final Map<EntityType<?>, EntityHeadData> babyHeads;
+
+    public HeadDataSyncPacket(
+        Map<EntityType<?>, EntityHeadData> heads,
+        Map<EntityType<?>, EntityHeadData> babyHeads
+    ) {
         this.heads = heads;
+        this.babyHeads = babyHeads;
     }
 
     public HeadDataSyncPacket(FriendlyByteBuf buf) {
-        int count = buf.readVarInt();
+        this(readHeads(buf), readHeads(buf));
+    }
+
+    private static Map<EntityType<?>, EntityHeadData> readHeads(FriendlyByteBuf buf) {
+        var count = buf.readVarInt();
         Map<EntityType<?>, EntityHeadData> map = new HashMap<>(count);
-        for (int i = 0; i < count; i++) {
+        for (var i = 0; i < count; i++) {
             var id = buf.readResourceLocation();
             var data = EntityHeadData.read(buf);
             BuiltInRegistries.ENTITY_TYPE.getOptional(id).ifPresent(type -> map.put(type, data));
         }
-        this.heads = map;
+        return map;
     }
 
-    public static HeadDataSyncPacket fromCurrent() {
-        return new HeadDataSyncPacket(EntityHeadData.ENTITY_HEAD_DATA_BY_TYPE);
-    }
-
-    @Override
-    public void encode(FriendlyByteBuf buf) {
+    private static void writeHeads(FriendlyByteBuf buf, Map<EntityType<?>, EntityHeadData> heads) {
         buf.writeVarInt(heads.size());
         heads.forEach((type, data) -> {
             buf.writeResourceLocation(BuiltInRegistries.ENTITY_TYPE.getKey(type));
@@ -46,9 +51,23 @@ public class HeadDataSyncPacket extends AbstractPacket {
         });
     }
 
+    public static HeadDataSyncPacket fromCurrent() {
+        return new HeadDataSyncPacket(
+            EntityHeadData.ENTITY_HEAD_DATA_BY_TYPE,
+            EntityHeadData.BABY_HEAD_DATA_BY_TYPE
+        );
+    }
+
+    @Override
+    public void encode(FriendlyByteBuf buf) {
+        writeHeads(buf, heads);
+        writeHeads(buf, babyHeads);
+    }
+
     @Override
     public void handle() {
         EntityHeadData.ENTITY_HEAD_DATA_BY_TYPE = Map.copyOf(heads);
+        EntityHeadData.BABY_HEAD_DATA_BY_TYPE = Map.copyOf(babyHeads);
     }
 
     @Override

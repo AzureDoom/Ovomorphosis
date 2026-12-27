@@ -29,6 +29,22 @@ public final class SurfacePathfinder {
 
     private static final float AVOIDED_COST = 24.0F;
 
+    private static final int MIN_LEAP = 3;
+
+    private static final int MAX_LEAP = 7;
+
+    private static final double MAX_LEAP_RISE = 5.0D;
+
+    private static final double MAX_LEAP_HALF = 0.4D;
+
+    private static final float LEAP_COST = 3.0F;
+
+    private static final float EAGER_LEAP_SCALE = 0.4F;
+
+    private static final int LEAP_SPOTS = 4;
+
+    private static final int EAGER_LEAP_SPOTS = 24;
+
     private static final double PARTIAL_IMPROVEMENT = 1.5D;
 
     private static final SurfaceMove[] MOVES = SurfaceMove.values();
@@ -58,6 +74,8 @@ public final class SurfacePathfinder {
     private final double goalRadiusSqr;
 
     private final float heuristicScale;
+
+    private long leapSeed;
 
     private long[] tableKeys = new long[4096];
 
@@ -129,6 +147,11 @@ public final class SurfacePathfinder {
         this.startDistance = bestDistance;
     }
 
+    public SurfacePathfinder withLeaps(long seed) {
+        this.leapSeed = seed;
+        return this;
+    }
+
     public static long key(int x, int y, int z, int face) {
         return ((long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFFL) * 6L + face;
     }
@@ -193,6 +216,85 @@ public final class SurfacePathfinder {
         if (face != SurfaceFace.DOWN) {
             expandFall(node, x, y, z, style.dropCost());
         }
+
+        if (leapSeed != 0L) {
+            expandLeaps(node, x, y, z, face);
+        }
+    }
+
+    private void expandLeaps(int node, int x, int y, int z, int face) {
+        var roll = (key(x, y, z, face) ^ leapSeed) * 0x9E3779B97F4A7C15L >>> 33;
+
+        if (roll % LEAP_SPOTS != 0 || grid.cell(x, y, z) != SurfaceGrid.OPEN) {
+            return;
+        }
+
+        var eager = roll % EAGER_LEAP_SPOTS == 0;
+        var away = SurfaceFace.opposite(face);
+        expandLeap(node, x, y, z, face, away, -1, eager);
+
+        for (var side = 0; side < SurfaceFace.COUNT; side++) {
+            if (SurfaceFace.isPerpendicular(face, side)) {
+                expandLeap(node, x, y, z, face, away, side, eager);
+            }
+        }
+    }
+
+    private void expandLeap(int node, int x, int y, int z, int face, int away, int side, boolean eager) {
+        var stepX = SurfaceFace.stepX(away) + (side < 0 ? 0 : SurfaceFace.stepX(side));
+        var stepY = SurfaceFace.stepY(away) + (side < 0 ? 0 : SurfaceFace.stepY(side));
+        var stepZ = SurfaceFace.stepZ(away) + (side < 0 ? 0 : SurfaceFace.stepZ(side));
+        var reach = 0;
+
+        while (
+            reach < MAX_LEAP
+                && grid.cell(
+                    x + stepX * (reach + 1),
+                    y + stepY * (reach + 1),
+                    z + stepZ * (reach + 1)
+                ) == SurfaceGrid.OPEN
+        ) {
+            reach++;
+        }
+
+        if (reach < MIN_LEAP) {
+            return;
+        }
+
+        var toX = x + stepX * reach;
+        var toY = y + stepY * reach;
+        var toZ = z + stepZ * reach;
+        tryLeap(node, x, y, z, face, toX, toY, toZ, away, eager);
+
+        if (side >= 0) {
+            tryLeap(node, x, y, z, face, toX, toY, toZ, side, eager);
+        }
+    }
+
+    private void tryLeap(
+        int node,
+        int x,
+        int y,
+        int z,
+        int face,
+        int toX,
+        int toY,
+        int toZ,
+        int toFace,
+        boolean eager
+    ) {
+        if (!grid.canAttach(toX, toY, toZ, toFace)) {
+            return;
+        }
+
+        var leap = SurfaceLeap.between(x, y, z, face, toX, toY, toZ, toFace, MAX_LEAP_HALF);
+
+        if (leap.toY() - leap.fromY() > MAX_LEAP_RISE || !leap.isClear(grid, MAX_LEAP_HALF)) {
+            return;
+        }
+
+        var cost = LEAP_COST + (float) leap.distance();
+        relax(node, toX, toY, toZ, toFace, SurfaceMove.LEAP, eager ? cost * EAGER_LEAP_SCALE : cost);
     }
 
     private void expandSwimming(int node, int x, int y, int z) {

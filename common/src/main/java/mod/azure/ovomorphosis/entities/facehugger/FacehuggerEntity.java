@@ -29,6 +29,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,6 +43,7 @@ import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHolder {
 
@@ -121,8 +123,10 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
         if (isInfertile()) {
             this.kill();
         }
-        if (this.isAttachedToHost() && !this.isInfertile() && !this.isDeadOrDying()) {
-            animationDispatcher.sendFaceHug();
+        if (
+            this.level().isClientSide() && this.isAttachedToHost() && !this.isInfertile() && !this.isDeadOrDying()
+        ) {
+            animationDispatcher.clientFaceHug(isHuggingBigAnimal());
         }
         if (this.isAttachedToHost() && this.isDeadOrDying()) {
             this.unRide();
@@ -275,6 +279,12 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
     public boolean isAttachedToHost() {
         return this.getVehicle() instanceof LivingEntity && this.getVehicle().isAlive();
+    }
+
+    public boolean isHuggingBigAnimal() {
+        var host = this.getVehicle();
+        return host instanceof Animal
+            || host != null && host.getType().is(ModTags.BIG_ANIMAL_HOSTS);
     }
 
     public boolean isInfertile() {

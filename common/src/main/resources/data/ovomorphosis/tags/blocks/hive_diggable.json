@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    "#ovomorphosis:weak_blocks",
+    "#minecraft:coal_ores",
+    "#minecraft:iron_ores",
+    "#minecraft:copper_ores",
+    "#minecraft:gold_ores",
+    "#minecraft:redstone_ores",
+    "#minecraft:lapis_ores",
+    "#minecraft:diamond_ores",
+    "#minecraft:emerald_ores",
+    "minecraft:dripstone_block",
+    "minecraft:pointed_dripstone",
+    "minecraft:sculk",
+    "minecraft:magma_block",
+    "minecraft:amethyst_block",
+    "minecraft:raw_iron_block",
+    "minecraft:raw_copper_block",
+    "minecraft:smooth_stone",
+    "minecraft:nether_quartz_ore",
+    "minecraft:nether_gold_ore",
+    "minecraft:warped_nylium",
+    "minecraft:crimson_nylium",
+    "minecraft:infested_stone",
+    "minecraft:infested_deepslate",
+    "minecraft:muddy_mangrove_roots"
+  ]
+}

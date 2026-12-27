@@ -84,6 +84,19 @@ public class XenomorphAnimationDispatcher {
         )
     );
 
+    private final AzCommand digCommand = AzCommand.compose(
+        fadeInAttackCommand,
+        AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.ATTACK_CONTROLLER,
+                sequence -> sequence.queue(
+                    CommonStrings.ATTACK_ANIMATION_NAME,
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.PLAY_ONCE).withAnimationSpeed(1.5D)
+                )
+            )
+            .build()
+    );
+
     private final AzCommand tailCommand = AzCommand.compose(
         fadeInAttackCommand,
         AzCommand.create(
@@ -164,6 +177,10 @@ public class XenomorphAnimationDispatcher {
 
     public void serverAttack() {
         attackCommand.sendForEntity(xenomorph);
+    }
+
+    public void serverDig() {
+        digCommand.sendForEntity(xenomorph);
     }
 
     public void serverTailAttack() {

@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ravager",
+    "minecraft:zoglin",
+    "minecraft:dolphin",
+    {
+      "id": "avp_human:marine_dog",
+      "required": false
+    }
+  ]
+}

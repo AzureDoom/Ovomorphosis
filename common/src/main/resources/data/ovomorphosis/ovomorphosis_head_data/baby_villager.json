@@ -1,0 +1,9 @@
+{
+  "entities": ["minecraft:villager"],
+  "baby": true,
+  "size": [4, 5, 4],
+  "position": [-2, 12, -2],
+  "pivot": [0, 12, 0],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z - 0.1"
+}

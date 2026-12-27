@@ -58,16 +58,30 @@ public class FacehuggerAnimationDispatcher {
         .cancel(CommonStrings.BASE_CONTROLLER)
         .build();
 
-    private final AzCommand faceHugCommand = AzCommand.create(
-        CommonStrings.BASE_CONTROLLER,
-        "facehug",
-        AzPlayBehaviors.HOLD_ON_LAST_FRAME
-    );
+    private final AzCommand hugBipedCommand = hugCommand("Hug_Biped", "Hug_Idle_Biped");
+
+    private final AzCommand hugBigAnimalCommand = hugCommand("Hug_BigAnimal", "Hug_Idle_BigAnimal");
 
     private final FacehuggerEntity facehugger;
 
     public FacehuggerAnimationDispatcher(FacehuggerEntity facehugger) {
         this.facehugger = facehugger;
+    }
+
+    private static AzCommand hugCommand(String attach, String idle) {
+        return AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.BASE_CONTROLLER,
+                sequence -> sequence.queue(
+                    attach,
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.PLAY_ONCE).withTransitionLength(0.0F)
+                )
+                    .queue(
+                        idle,
+                        properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(3.0F)
+                    )
+            )
+            .build();
     }
 
     public void clientIdle() {
@@ -94,8 +108,8 @@ public class FacehuggerAnimationDispatcher {
         inAirCommand.sendForEntity(facehugger);
     }
 
-    public void sendFaceHug() {
-        faceHugCommand.sendForEntity(facehugger);
+    public void clientFaceHug(boolean bigAnimal) {
+        (bigAnimal ? hugBigAnimalCommand : hugBipedCommand).sendForEntity(facehugger);
     }
 
     public void serverWindUp() {

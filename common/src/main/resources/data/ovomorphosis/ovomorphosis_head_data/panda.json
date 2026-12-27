@@ -4,5 +4,10 @@
   "position": [-6.5, 7.5, -21],
   "pivot": [0, 12.5, -17],
   "vertical_offset": "-size_y / 2",
-  "face_offset": "size_z - 0.2"
+  "face_offset": "size_z - 0.2",
+  "wrap": {
+    "snout_width": 7,
+    "snout_depth": 2,
+    "anchor": 5
+  }
 }

@@ -84,6 +84,16 @@ public class BlockRegistry {
         () -> new BlockItem(RESIN_WEB_CROSS.get(), new Item.Properties())
     );
 
+    public static final Supplier<Block> RESIN_CACHE = registerBlock(
+        "resin_cache",
+        () -> new ResinCacheBlock(BlockBehaviour.Properties.of().sound(SoundType.MOSS).strength(5.0f, 8.0f))
+    );
+
+    public static final Supplier<BlockItem> RESIN_CACHE_ITEM = ItemRegistry.registerItem(
+        "resin_cache",
+        () -> new BlockItem(RESIN_CACHE.get(), new Item.Properties())
+    );
+
     static <T extends Block> Supplier<T> registerBlock(String blockName, Supplier<T> block) {
         return XenoServices.COMMON_REGISTRY.register(BuiltInRegistries.BLOCK, blockName, block);
     }

@@ -72,11 +72,16 @@ public final class AiKeys {
 
     // --- Xenomorph: hive ---
 
-    /** Cooldown between resin block placements. */
-    public static final String RESIN_PLACE_COOLDOWN = "resin_place_cooldown";
+    public static final String HIVE_BUILD_COOLDOWN = "hive_build_cooldown";
+
+    public static final String HIVE_NOISE_COOLDOWN = "hive_noise_cooldown";
 
     /** Cooldown between carry-to-web actions. */
     public static final String CARRY_COOLDOWN = "carry_cooldown";
+
+    public static final String HOST_SEARCH_COOLDOWN = "host_search_cooldown";
+
+    public static final String HOST_CAPTURE_PAUSE = "host_capture_pause";
 
     /** Cooldown between light-source destruction scans. */
     public static final String LIGHT_SCAN_COOLDOWN = "light_scan_cooldown";
@@ -125,19 +130,6 @@ public final class AiKeys {
     public static final String VENT_SYNC_COOLDOWN = "vent_sync_cooldown";
 
     public static final String HIVE_SYNC_COOLDOWN = "hive_sync_cooldown";
-
-    /**
-     * Type: {@link BlockPos}. Position of a known hive breach the mob is currently en route to repair, set only while
-     * {@link AiGoalType#EXPAND_HIVE} actually wins with one pending (see {@link XenomorphGoalPlanner}) and read by the
-     * behavior tree's travel-to-breach branch. Deliberately a dedicated key rather than reusing
-     * {@link CommonBlackboardKeys#GOAL_DESTINATION} — that key is only ever updated when a goal supplies one, so it
-     * would go stale (keep pointing at an already-repaired breach) the moment {@code EXPAND_HIVE} won without a pending
-     * breach; this key is explicitly set-or-cleared every time {@code EXPAND_HIVE} wins instead.
-     */
-    public static final BlackboardKey<BlockPos> HIVE_BREACH_DEST = BlackboardKey.of(
-        "hive_breach_dest",
-        BlockPos.class
-    );
 
     /** Type: {@link HiveMemory}. Shared hive state read by wander (dark preference) and hive-building actions. */
     public static final BlackboardKey<HiveMemory> HIVE_MEMORY = BlackboardKey.of("hive_memory", HiveMemory.class);

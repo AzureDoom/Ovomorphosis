@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:hoglin", "minecraft:zoglin"],
+  "baby": true,
+  "size": [11.053, 4.737, 15],
+  "position": [-5.526, 13.737, -19.737],
+  "pivot": [0, 16.105, -4.737],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 2.961,
+    "pitch": 50,
+    "follow_pitch": false
+  }
+}

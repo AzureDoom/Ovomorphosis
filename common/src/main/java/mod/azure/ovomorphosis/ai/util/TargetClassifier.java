@@ -119,7 +119,7 @@ public final class TargetClassifier {
         for (var entity : level.getEntitiesOfClass(LivingEntity.class, box)) {
             if (entity == target)
                 continue;
-            if (entity instanceof AbstractAlienEntity)
+            if (TargetingUtils.isHiveAlly(entity))
                 continue;
             if (entity instanceof Player p && (p.isCreative() || p.isSpectator()))
                 continue;

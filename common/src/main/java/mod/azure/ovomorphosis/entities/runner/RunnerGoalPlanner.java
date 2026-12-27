@@ -82,7 +82,7 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
         var nearWeb = memory != null
             && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 20.0D).isPresent();
         var hasWebInRange = memory != null
-            && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 80.0D).isPresent();
+            && memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 128.0D).isPresent();
 
         var ambientLight = mob.level().getMaxLocalRawBrightness(mob.blockPosition());
         var tooBright = ambientLight > 4;
@@ -366,7 +366,7 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
                 reason = "Low health, retreating to resin";
                 chosenTarget = null;
                 if (memory != null) {
-                    var nearest = memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 80.0D);
+                    var nearest = memory.findNearestOwnedWebCross(mob.level(), mob.blockPosition(), 128.0D);
                     chosenDest = nearest.orElse(null);
                 }
             }

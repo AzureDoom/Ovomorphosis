@@ -8,6 +8,7 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -230,8 +231,24 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
         return ActionOutcome.success();
     }
 
+    private static BlockPos findOpening(Level level, BlockPos vent) {
+        for (var direction : Direction.values()) {
+            var opening = vent.relative(direction);
+
+            if (
+                direction != Direction.UP && direction != Direction.DOWN
+                    && level.getBlockState(opening).getCollisionShape(level, opening).isEmpty()
+            ) {
+                return opening;
+            }
+        }
+
+        return vent;
+    }
+
     private void revealAt(E mob, Level level, HiveMemory memory, BlockPos pos) {
-        mob.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+        var opening = findOpening(level, pos);
+        mob.setPos(opening.getX() + 0.5D, opening.getY(), opening.getZ() + 0.5D);
         mob.setInvisible(false);
         mob.noPhysics = false;
         everHidden = false;

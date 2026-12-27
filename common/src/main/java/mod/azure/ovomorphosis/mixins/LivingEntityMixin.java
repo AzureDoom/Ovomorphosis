@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
+import mod.azure.ovomorphosis.infection.EggmorphTracker;
 import mod.azure.ovomorphosis.infection.InfectionManager;
 
 /**
@@ -84,7 +85,10 @@ public abstract class LivingEntityMixin extends Entity {
 
     @Inject(method = { "isImmobile" }, at = { @At("RETURN") }, cancellable = true)
     protected void ovomorphosis$isImmobile(CallbackInfoReturnable<Boolean> callbackInfo) {
-        if (this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance))
+        if (
+            this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance)
+                || !this.level().isClientSide() && EggmorphTracker.isHeld(TargetingUtils.self(this))
+        )
             callbackInfo.setReturnValue(true);
     }
 }

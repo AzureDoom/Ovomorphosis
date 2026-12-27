@@ -13,7 +13,7 @@ import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
  * registers/unregisters itself with the nearest hive's {@code HiveMemory} vent network on placement/removal.
  * <p>
  * This is what makes vent blocks work regardless of who or what placed them — the AI's own procedural placement (see
- * {@code PlaceResinAction}, which also calls {@code HiveMemory#registerVentBlock} directly as a placement-order
+ * {@code BuildHiveAction}, which also calls {@code HiveMemory#registerVentBlock} directly as a placement-order
  * micro-optimization) just as much as a block placed by hand in creative mode, by a structure, or by a datapack.
  * Registration deliberately uses {@link OvomorphosisSavedData#findNearestHive}, which — unlike
  * {@code OvomorphosisSavedData#getOrCreateHive} — never creates a new (dome-less) hive entry as a side effect of a

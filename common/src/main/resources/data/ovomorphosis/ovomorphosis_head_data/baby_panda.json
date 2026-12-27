@@ -1,0 +1,14 @@
+{
+  "entities": ["minecraft:panda"],
+  "baby": true,
+  "size": [7.222, 5.556, 5],
+  "position": [-3.611, 2.056, -9],
+  "pivot": [0, 4.833, -6.778],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 3.889,
+    "snout_depth": 1.111,
+    "anchor": 2.778
+  }
+}

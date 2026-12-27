@@ -250,7 +250,7 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
         BlockPos resinCentre = null;
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         if (memory != null) {
-            var nearest = memory.findNearestOwnedWebCross(level, origin, 80.0);
+            var nearest = memory.findNearestOwnedWebCross(level, origin, 128.0);
             resinCentre = nearest.orElseGet(() -> memory.getDomeCenter().orElse(null));
         }
 
@@ -305,10 +305,10 @@ public final class WanderAction<E extends Mob, G> implements Action<E, G> {
      * close to existing hive structure is better too. This previously rewarded being <em>far</em> from
      * {@code resinCentre} once past the immediate 16-block ring, which — for idle wandering, the main consumer of
      * {@code preferDark} — actively pushed a mob further from the hive the longer it wandered, rather than letting it
-     * drift back within range to keep contributing to {@code PlaceResinAction} (see that class's docs, which assume
-     * this bias pulls mobs back toward the hive over time). The bonus is capped to a moderate radius rather than
-     * favoring the closest possible spot, so mobs still spread out across the hive's territory instead of dogpiling the
-     * exact same corner.
+     * drift back within range to keep contributing to {@code BuildHiveAction} (see that class's docs, which assume this
+     * bias pulls mobs back toward the hive over time). The bonus is capped to a moderate radius rather than favoring
+     * the closest possible spot, so mobs still spread out across the hive's territory instead of dogpiling the exact
+     * same corner.
      */
     private static double scoreDarkPosition(BlockPos pos, BlockPos resinCentre, int totalLight) {
         var score = (4 - totalLight) * 10.0;

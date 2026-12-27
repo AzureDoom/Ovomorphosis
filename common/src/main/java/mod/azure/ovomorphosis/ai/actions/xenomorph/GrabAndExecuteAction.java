@@ -7,6 +7,7 @@ import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
@@ -33,6 +34,8 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
 
     private final Consumer<E> stopAnimation;
 
+    private LivingEntity target;
+
     private int holdTicks = 0;
 
     private boolean grabbed = false;
@@ -57,6 +60,7 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
         holdTicks = 0;
         grabbed = false;
         killed = false;
+        target = blackboard.get(CommonBlackboardKeys.TARGET);
         mob.setAggressive(true);
         mob.setIsExecuting(false);
     }
@@ -73,7 +77,6 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
             return holdTicks >= HOLD_DURATION_TICKS ? ActionOutcome.success() : ActionOutcome.running();
         }
 
-        var target = blackboard.get(CommonBlackboardKeys.TARGET);
         if (target == null || !target.isAlive()) {
             return ActionOutcome.success();
         }
@@ -129,7 +132,6 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
         grabbed = false;
         killed = false;
 
-        var target = blackboard.get(CommonBlackboardKeys.TARGET);
         if (target != null && target.getVehicle() == mob) {
             target.stopRiding();
         }

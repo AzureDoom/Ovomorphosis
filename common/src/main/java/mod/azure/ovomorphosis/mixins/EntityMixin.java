@@ -68,7 +68,7 @@ public abstract class EntityMixin {
             return;
         }
 
-        var data = EntityHeadData.ENTITY_HEAD_DATA_BY_TYPE.get(self.getType());
+        var data = EntityHeadData.get(self);
 
         if (data == null) {
             return;
