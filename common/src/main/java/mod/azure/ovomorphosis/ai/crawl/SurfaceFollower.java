@@ -1,5 +1,7 @@
 package mod.azure.ovomorphosis.ai.crawl;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,6 +11,7 @@ public final class SurfaceFollower {
         WALK,
         CLING,
         AIR,
+        LEAP,
         SWIM
     }
 
@@ -38,6 +41,14 @@ public final class SurfaceFollower {
 
     private static final int MAX_SHORTCUT = 6;
 
+    private static final int CROUCH_TICKS = 6;
+
+    private static final int MAX_LATE_TICKS = 5;
+
+    private static final double LEAP_LANDING = 0.2D;
+
+    private static final double MAX_LEAP_SPEED = 1.1D;
+
     private static final double SAMPLE_SPACING = 0.2D;
 
     private final SurfaceGrid grid;
@@ -59,6 +70,14 @@ public final class SurfaceFollower {
     private int airTicks;
 
     private int stuckTicks;
+
+    private int crouchTicks;
+
+    private int leapTicks;
+
+    private @Nullable SurfaceLeap leap;
+
+    private boolean leapFailed;
 
     private double closest;
 
@@ -90,6 +109,7 @@ public final class SurfaceFollower {
     }
 
     public void follow(List<SurfaceNode> path, boolean returnToStart) {
+        cancelLeap();
         this.path = path;
         this.index = 0;
 
@@ -103,8 +123,29 @@ public final class SurfaceFollower {
         }
     }
 
+    public boolean isLeaping() {
+        return leap != null;
+    }
+
+    public boolean isCrouching() {
+        return crouchTicks > 0 && leap == null;
+    }
+
+    public void finishLeapOnly() {
+        path = new ArrayList<>(path.subList(0, index + 1));
+    }
+
+    public void cancelLeap() {
+        crouchTicks = 0;
+        leapTicks = 0;
+        leap = null;
+        leapFailed = false;
+    }
+
     public SurfaceNode keepOnly(int nodes) {
-        if (path.get(index).move() == SurfaceMove.FALL) {
+        var move = path.get(index).move();
+
+        if (move == SurfaceMove.FALL || move == SurfaceMove.LEAP) {
             path = new ArrayList<>(path.subList(0, index + 1));
         } else {
             path = new ArrayList<>(path.subList(0, Math.min(path.size(), index + nodes)));
@@ -190,6 +231,14 @@ public final class SurfaceFollower {
     }
 
     private boolean trackProgress(double x, double y, double z) {
+        if (leapFailed) {
+            return false;
+        }
+
+        if (leap != null || crouchTicks > 0) {
+            return true;
+        }
+
         if (motion == Motion.AIR) {
             return ++airTicks < MAX_AIR_TICKS;
         }
@@ -220,6 +269,7 @@ public final class SurfaceFollower {
         return switch (node.move()) {
             case OUTER_CORNER -> steerOuterCorner(node, x, y, z, speed);
             case FALL -> steerFall(node, x, y, z, onGround, speed);
+            case LEAP -> steerLeap(node, x, y, z, speed);
             case SWIM -> steerSwim(node, x, y, z, speed);
             case STEP_UP -> steerStepUp(node, x, y, z, speed);
             default -> steerSurface(node, x, y, z, speed);
@@ -337,6 +387,59 @@ public final class SurfaceFollower {
         return false;
     }
 
+    private boolean steerLeap(SurfaceNode node, double x, double y, double z, double speed) {
+        var origin = path.get(index - 1);
+
+        if (leap == null) {
+            face = origin.face();
+            aimAtSurface(origin);
+            motion = canWalkTo(x, y, z, origin) ? Motion.WALK : Motion.CLING;
+
+            if (crouchTicks == 0 && distance(x, y, z, face != SurfaceFace.DOWN) > LEAP_LANDING) {
+                moveTowards(x, y, z, speed, motion == Motion.CLING);
+                return false;
+            }
+
+            if (++crouchTicks <= CROUCH_TICKS) {
+                moveTowards(targetX, targetY, targetZ, 0.0D, motion == Motion.CLING);
+                return false;
+            }
+
+            aimAtSurface(node);
+            leap = new SurfaceLeap(x, y, z, targetX, targetY, targetZ);
+
+            if (!leap.isClear(grid, cubeHalf)) {
+                leap = null;
+                leapFailed = true;
+                return false;
+            }
+        }
+
+        aimAtSurface(node);
+
+        if (leapTicks > 0 && distance(x, y, z, true) <= LEAP_LANDING) {
+            face = node.face();
+            motion = face == SurfaceFace.DOWN ? Motion.WALK : Motion.CLING;
+            advance();
+            return true;
+        }
+
+        var ticks = leap.ticks();
+
+        if (++leapTicks > ticks + MAX_LATE_TICKS) {
+            leapFailed = true;
+            return false;
+        }
+
+        var progress = Math.min(1.0D, leapTicks / (double) ticks);
+        face = node.face();
+        motion = Motion.LEAP;
+        velocityX = clamp(leap.x(progress) - x, MAX_LEAP_SPEED);
+        velocityY = clamp(leap.y(progress) - y, MAX_LEAP_SPEED);
+        velocityZ = clamp(leap.z(progress) - z, MAX_LEAP_SPEED);
+        return false;
+    }
+
     private boolean steerSwim(SurfaceNode node, double x, double y, double z, double speed) {
         face = SurfaceFace.DOWN;
         motion = Motion.SWIM;
@@ -425,12 +528,27 @@ public final class SurfaceFollower {
         return true;
     }
 
+    public @Nullable SurfaceNode ahead(double x, double z, double distance) {
+        for (var i = index; i < path.size(); i++) {
+            var node = path.get(i);
+            var dx = node.centerX() - x;
+            var dz = node.centerZ() - z;
+
+            if (dx * dx + dz * dz >= distance * distance) {
+                return node;
+            }
+        }
+
+        return null;
+    }
+
     private boolean isCornerNext() {
         return index + 1 < path.size() && path.get(index + 1).move() != SurfaceMove.SLIDE;
     }
 
     private void advance() {
         index++;
+        cancelLeap();
         roundingCorner = false;
         leftLedge = false;
         airTicks = 0;

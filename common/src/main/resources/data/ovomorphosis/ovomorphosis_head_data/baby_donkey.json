@@ -1,0 +1,13 @@
+{
+  "entities": ["minecraft:donkey", "minecraft:mule"],
+  "baby": true,
+  "size": [2.475, 2.475, 5.94],
+  "position": [-1.238, 14.571, -8.732],
+  "pivot": [0, 11.601, -5.267],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 1.54,
+    "pitch": 30
+  }
+}

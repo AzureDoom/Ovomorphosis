@@ -1,0 +1,13 @@
+{
+  "entities": ["minecraft:horse"],
+  "baby": true,
+  "size": [3.025, 3.025, 7.26],
+  "position": [-1.513, 17.809, -10.672],
+  "pivot": [0, 14.179, -6.437],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 1.87,
+    "pitch": 30
+  }
+}

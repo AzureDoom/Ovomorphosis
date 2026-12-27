@@ -1,8 +1,12 @@
 {
   "entities": ["minecraft:donkey", "minecraft:mule"],
-  "size": [6, 5, 7],
-  "position": [-3, 28, -11],
-  "pivot": [0, 22, -9],
+  "size": [4.5, 4.5, 10.8],
+  "position": [-2.25, 23.4, -17.1],
+  "pivot": [0, 18, -10.8],
   "vertical_offset": "-size_y / 2",
-  "face_offset": "size_z + 0.2"
+  "face_offset": "size_z + 0.2",
+  "wrap": {
+    "anchor": 2.8,
+    "pitch": 30
+  }
 }

@@ -16,6 +16,7 @@ import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 
@@ -50,6 +51,11 @@ public final class TargetingUtils {
             .and(inRangeOrVisible(mob));
     }
 
+    public static boolean isHiveAlly(@Nullable Entity entity) {
+        return entity instanceof AbstractAlienEntity
+            && !entity.getType().is(ModTags.HIVE_ENEMIES);
+    }
+
     public static Predicate<LivingEntity> validTargetSmallDistance(LivingEntity mob) {
         return baseValid(mob)
             .and(notAnnoyingMobs())
@@ -65,17 +71,22 @@ public final class TargetingUtils {
      * @return the base validity predicate
      */
     public static Predicate<LivingEntity> baseValid(LivingEntity mob) {
+        return attachable(mob).and(
+            e -> e.getInBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState()
+        );
+    }
+
+    private static Predicate<LivingEntity> attachable(LivingEntity mob) {
         return e -> e != null &&
             e.isAlive() &&
             e != mob &&
             !e.isSpectator() &&
             !(e instanceof Player p && (p.isCreative() || p.isSpectator())) &&
             e.getType() != mob.getType() &&
-            !(e instanceof AbstractAlienEntity) &&
+            !isHiveAlly(e) &&
             e.getPassengers().stream().noneMatch(AbstractAlienEntity.class::isInstance) &&
             !e.hasControllingPassenger() &&
             (!e.isPassenger() || !(e.getVehicle() instanceof AbstractAlienEntity)) &&
-            e.getInBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState() &&
             !e.getType().is(ModTags.TARGET_BLACKLIST) &&
             !InfectionManager.isInfected(e);
     }
@@ -155,7 +166,7 @@ public final class TargetingUtils {
             .intersects(target.getBoundingBox());
     }
 
-    public static boolean faceHuggerTest(LivingEntity self, LivingEntity target) {
+    public static boolean isFacehuggerHost(LivingEntity target) {
         if (target instanceof AmbientCreature)
             return false;
 
@@ -180,10 +191,20 @@ public final class TargetingUtils {
         if (isFacehuggerAttached(target))
             return false;
 
-        if (InfectionManager.isInfected(target))
-            return false;
+        return !InfectionManager.isInfected(target);
+    }
 
-        return validTargetSmallDistance(self).test(target);
+    public static boolean faceHuggerTest(LivingEntity self, LivingEntity target) {
+        if (!isFacehuggerHost(target)) {
+            return false;
+        }
+
+        return self instanceof FacehuggerEntity
+            ? attachable(self).and(notAnnoyingMobs())
+                .and(notExploding())
+                .and(inRangeOrVisibleSmall(self))
+                .test(target)
+            : validTargetSmallDistance(self).test(target);
     }
 
     public static boolean isFacehuggerAttached(Entity entity) {
@@ -213,7 +234,7 @@ public final class TargetingUtils {
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         if (memory == null)
             return false;
-        return memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 80.0D)
+        return memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 128.0D)
             .isPresent();
     }
 

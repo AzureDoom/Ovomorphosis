@@ -79,6 +79,16 @@ public class OvomorphEntity extends AbstractAlienEntity {
         entityData.set(HAS_FACEHUGGER, value);
     }
 
+    public boolean isReadyToHatch() {
+        return isAlive() && hasFacehugger() && getEggState() == EggStates.IDLE.ordinal();
+    }
+
+    public void beginHatching() {
+        if (isReadyToHatch()) {
+            setEggState(EggStates.HATCHING.ordinal());
+        }
+    }
+
     @Override
     public void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
         super.defineSynchedData(builder);

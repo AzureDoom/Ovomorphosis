@@ -38,8 +38,8 @@ public class FacehuggerRenderer extends AzEntityRenderer<FacehuggerEntity> {
                 .setShadowRadius(0.25F)
                 .withLodConfig(
                     AzLodConfig.builder()
-                        .boneLod(32, 3)
-                        .animLod(48, 2)
+                        .boneLod(128, 3)
+                        .animLod(148, 2)
                         .build()
                 )
                 .build(),

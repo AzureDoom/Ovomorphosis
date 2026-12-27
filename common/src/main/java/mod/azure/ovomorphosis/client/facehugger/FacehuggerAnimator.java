@@ -29,6 +29,8 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
 
     private static final float FINGER_TIP = 2.9F;
 
+    private static final float TAIL_TIP = 3.75F;
+
     private static final float FINGER_SCALE = 0.4F;
 
     private static final Map<String, StrideMatcher.Stride> STRIDES = Map.of(
@@ -95,6 +97,21 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
             ).suspendedWhen(FacehuggerEntity::isWindingUp)
         ).priority(50);
 
+        modifiers.add(
+            "tail_wrap",
+            HeadWrapModifier.tail(
+                TAIL_TIP,
+                "gTail",
+                "gTail2",
+                "gTail3",
+                "gTail4",
+                "gTail5",
+                "gTail6",
+                "gTail7",
+                "gTail8"
+            )
+        ).priority(70);
+
         for (var finger : FINGERS) {
             addFinger(modifiers, "gLeft" + finger, FINGER_TIP);
             addFinger(modifiers, "gRight" + finger, -FINGER_TIP);
@@ -113,6 +130,7 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
                 false
             )
         ).priority(60);
+        modifiers.add(finger + "_wrap", HeadWrapModifier.leg(finger, tip)).priority(70);
     }
 
     @Override

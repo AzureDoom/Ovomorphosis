@@ -39,6 +39,41 @@ public class OvomorphosisConfig {
 
     @Configurable
     @Configurable.Synchronized
+    @Configurable.Range(min = 1, max = 16)
+    public int hiveBlocksPerSwing = 4;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 100)
+    public int hiveTicksBetweenSwings = 2;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 96)
+    public int hiveDepth = 44;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0)
+    public int hiveTargetEggs = 4;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 8)
+    public int hiveEggsPerXenomorph = 1;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0)
+    public int hiveTargetPopulation = 8;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 8, max = 96)
+    public int hiveHostSearchRange = 48;
+
+    @Configurable
+    @Configurable.Synchronized
     public boolean enableAcidBlockBreaking = true;
 
     @Configurable

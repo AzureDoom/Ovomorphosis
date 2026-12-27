@@ -20,6 +20,7 @@ import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.client.facehugger.EntityHeadData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
+import mod.azure.ovomorphosis.infection.EggmorphTracker;
 import mod.azure.ovomorphosis.infection.InfectionManager;
 
 /**
@@ -86,7 +87,10 @@ public abstract class LivingEntityMixin extends Entity {
 
     @Inject(method = { "isImmobile" }, at = { @At("RETURN") }, cancellable = true)
     protected void ovomorphosis$isImmobile(CallbackInfoReturnable<Boolean> callbackInfo) {
-        if (this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance))
+        if (
+            this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance)
+                || !this.level().isClientSide() && EggmorphTracker.isHeld(TargetingUtils.self(this))
+        )
             callbackInfo.setReturnValue(true);
     }
 
@@ -96,7 +100,7 @@ public abstract class LivingEntityMixin extends Entity {
             return;
 
         var self = (LivingEntity) (Object) this;
-        var data = EntityHeadData.ENTITY_HEAD_DATA_BY_TYPE.get(self.getType());
+        var data = EntityHeadData.get(self);
         if (data == null)
             return;
 
