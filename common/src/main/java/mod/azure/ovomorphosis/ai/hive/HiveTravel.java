@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceRouteStyle;
@@ -208,6 +209,31 @@ public final class HiveTravel {
         }
 
         return SurfaceNavigator.Result.MOVING;
+    }
+
+    public static Optional<HiveMemory.VentRoute> findShortcut(
+        Level level,
+        HiveMemory hive,
+        BlockPos from,
+        BlockPos to
+    ) {
+        if (hive.getVentPositions().isEmpty()) {
+            return Optional.empty();
+        }
+
+        var map = new RouteMap(hive.getSections());
+
+        if (map.locate(from) < 0) {
+            return hive.findVentShortcut(level, from, to);
+        }
+
+        var route = findVentRoute(level, hive, map, from, to);
+
+        if (route == null || route.exit().distSqr(to) >= from.distSqr(to)) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new HiveMemory.VentRoute(route.entrance(), route.exit()));
     }
 
     private static @Nullable VentRoute findVentRoute(
