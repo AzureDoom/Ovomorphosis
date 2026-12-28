@@ -185,7 +185,7 @@ public class ResinBlock extends AbstractResinBlock {
         ) {
             return;
         }
-        if (level.getBlockState(pos.above()).is(Blocks.FIRE))
+        if (level.getBlockState(pos.above()).is(ModTags.FIRE_BLOCKS))
             return;
 
         var maxHiveStructureBlocks = CommonMod.getConfig().maxHiveStructureBlocks;
@@ -209,7 +209,9 @@ public class ResinBlock extends AbstractResinBlock {
             if (neighborState.is(ModTags.RESIN) || neighborState.is(ModTags.ACID_RESISTANT_BLOCKS))
                 continue;
 
-            if (neighborState.is(Blocks.FIRE) || level.getBlockState(neighbor.above()).is(Blocks.FIRE))
+            if (
+                neighborState.is(ModTags.FIRE_BLOCKS) || level.getBlockState(neighbor.above()).is(ModTags.FIRE_BLOCKS)
+            )
                 continue;
 
             if (!neighborState.getFluidState().isEmpty())

@@ -1,0 +1,12 @@
+{
+  "entity": "nerospace:cinder_stalker",
+  "size": [8, 8, 8],
+  "position": [-4, 7, -13],
+  "pivot": [0, 11, -5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 5,
+    "follow_pitch": false
+  }
+}

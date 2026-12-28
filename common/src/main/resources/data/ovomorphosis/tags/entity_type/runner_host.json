@@ -115,6 +115,26 @@
     {
       "id": "ad_astra:glacian_ram",
       "required": false
+    },
+    {
+      "id": "nerospace:meadow_loper",
+      "required": false
+    },
+    {
+      "id": "nerospace:woolly_drift",
+      "required": false
+    },
+    {
+      "id": "nerospace:dust_strider",
+      "required": false
+    },
+    {
+      "id": "nerospace:cinder_stalker",
+      "required": false
+    },
+    {
+      "id": "nerospace:frost_strider",
+      "required": false
     }
   ]
 }

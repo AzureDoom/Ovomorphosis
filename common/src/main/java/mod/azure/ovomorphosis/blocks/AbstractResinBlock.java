@@ -11,7 +11,6 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
@@ -41,7 +40,7 @@ public abstract class AbstractResinBlock extends Block {
             return;
 
         var neighborState = level.getBlockState(neighborPos);
-        if (!neighborState.is(Blocks.FIRE) && !neighborState.is(Blocks.SOUL_FIRE))
+        if (!neighborState.is(ModTags.FIRE_BLOCKS))
             return;
 
         var posHash = pos.asLong();
@@ -67,10 +66,7 @@ public abstract class AbstractResinBlock extends Block {
         @NotNull RandomSource random
     ) {
         var onFire = Direction.stream()
-            .anyMatch(
-                dir -> level.getBlockState(pos.relative(dir)).is(Blocks.FIRE)
-                    || level.getBlockState(pos.relative(dir)).is(Blocks.SOUL_FIRE)
-            );
+            .anyMatch(dir -> level.getBlockState(pos.relative(dir)).is(ModTags.FIRE_BLOCKS));
         if (!onFire)
             return;
 

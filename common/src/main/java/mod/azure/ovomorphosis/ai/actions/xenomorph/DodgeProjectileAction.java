@@ -8,7 +8,6 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.navigation.movement.MovementController;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.LightLayer;
@@ -18,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.List;
+
+import mod.azure.ovomorphosis.util.ModTags;
 
 public record DodgeProjectileAction<E extends Mob, G>(int priority) implements Action<E, G> {
 
@@ -209,7 +210,7 @@ public record DodgeProjectileAction<E extends Mob, G>(int priority) implements A
     }
 
     private static boolean isFireOrDanger(BlockState state) {
-        return state.is(BlockTags.FIRE)
+        return state.is(ModTags.FIRE_BLOCKS)
             || state.is(Blocks.LAVA)
             || state.is(Blocks.MAGMA_BLOCK)
             || state.is(Blocks.CAMPFIRE)

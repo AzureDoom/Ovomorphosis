@@ -7,6 +7,14 @@
     {
       "id": "avp_human:marine_dog",
       "required": false
+    },
+    {
+      "id": "nerospace:cinder_stalker",
+      "required": false
+    },
+    {
+      "id": "nerospace:frost_strider",
+      "required": false
     }
   ]
 }

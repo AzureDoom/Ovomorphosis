@@ -11,7 +11,6 @@ import com.azure.azurecortex.runtime.CooldownTracker;
 import com.azure.azurecortex.runtime.InterruptCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -21,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public final class FleeFireAction<E extends Mob, G> implements Action<E, G> {
 
@@ -350,8 +350,7 @@ public final class FleeFireAction<E extends Mob, G> implements Action<E, G> {
                     var pos = origin.offset(x, y, z);
                     var state = level.getBlockState(pos);
                     if (
-                        state.is(BlockTags.FIRE)
-                            || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                        state.is(ModTags.FIRE_BLOCKS)
                             || state.is(Blocks.LAVA) || state.is(Blocks.MAGMA_BLOCK)
                             || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
                             || state.is(Blocks.LAVA_CAULDRON)

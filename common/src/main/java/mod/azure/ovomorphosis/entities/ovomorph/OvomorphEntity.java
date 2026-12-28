@@ -47,6 +47,12 @@ public class OvomorphEntity extends AbstractAlienEntity {
         EntityDataSerializers.INT
     );
 
+    private static final double FALL_ACCELERATION = 0.08D;
+
+    private static final double MAX_FALL_SPEED = 2.0D;
+
+    private static final double FLUID_FALL_SPEED = 0.1D;
+
     private int deathTickCounter;
 
     private final CortexRuntime<OvomorphEntity, AiGoalType> brainRuntime;
@@ -202,6 +208,22 @@ public class OvomorphEntity extends AbstractAlienEntity {
     public void knockback(double strength, double x, double z) {}
 
     @Override
+    public void travel(@NotNull Vec3 movement) {
+        if (this.isControlledByLocalInstance()) {
+            var maxFallSpeed = this.isInWater() || this.isInLava() ? FLUID_FALL_SPEED : MAX_FALL_SPEED;
+            var fallSpeed = this.isNoGravity()
+                ? 0.0D
+                : Math.max(Math.min(this.getDeltaMovement().y, 0.0D) - FALL_ACCELERATION, -maxFallSpeed);
+
+            this.move(MoverType.SELF, new Vec3(0.0D, fallSpeed, 0.0D));
+            this.setDeltaMovement(0.0D, this.onGround() ? 0.0D : fallSpeed, 0.0D);
+            this.resetFallDistance();
+        }
+
+        this.calculateEntityAnimation(false);
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (!this.level().isClientSide()) {
@@ -218,7 +240,7 @@ public class OvomorphEntity extends AbstractAlienEntity {
         if (tickCount == 1) {
             moveTo(Mth.floor(getX()) + 0.5, getY(), Mth.floor(getZ()) + 0.5, getYRot(), getXRot());
         }
-        this.setDeltaMovement(Vec3.ZERO);
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
         this.hasImpulse = false;
 
         var yaw = 90.0f;

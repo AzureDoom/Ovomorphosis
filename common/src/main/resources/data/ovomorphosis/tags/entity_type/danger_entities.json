@@ -15,6 +15,10 @@
     {
       "id": "avp_alien:acid",
       "required": false
+    },
+    {
+      "id": "burnt_additions:fire_devil",
+      "required": false
     }
   ]
 }

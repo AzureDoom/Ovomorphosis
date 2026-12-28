@@ -1,0 +1,8 @@
+{
+  "entity": "nerospace:xertz_stalker",
+  "size": [6, 7, 7],
+  "position": [-3, 20, -6],
+  "pivot": [0, 20, 0],
+  "vertical_offset": "-0.03125",
+  "face_offset": "size_z - 0.0625"
+}

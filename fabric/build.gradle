@@ -54,6 +54,11 @@ if (keyPropsFile.exists()) {
         changelog = rootProject.file("changelog.md").text
         type = STABLE
         modLoaders.add("fabric")
+        def optionalMods = [
+                "nerospace", "ad-astra", "stellaris", "burnt",
+                "avp-alien", "avp-human", "avp-predator",
+                "mutant-monsters", "naturalist", "living-things", "mobs-of-mythology"
+        ]
 
         curseforge {
             projectId = project.curseforgeID
@@ -67,6 +72,7 @@ if (keyPropsFile.exists()) {
             requires {
                 slug = "azurelib"
             }
+            optionalMods.each { optional(it) }
             client = true
             server = true
         }
@@ -80,6 +86,7 @@ if (keyPropsFile.exists()) {
             requires {
                 slug = "azurelib"
             }
+            optionalMods.each { optional(it) }
             environment = CLIENT_AND_SERVER
         }
     }
