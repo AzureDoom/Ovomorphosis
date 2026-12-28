@@ -15,9 +15,11 @@ import net.minecraft.world.level.LightLayer;
 import java.util.Optional;
 
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
+import mod.azure.ovomorphosis.ai.actions.RecoverAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.hive.HiveStorage;
+import mod.azure.ovomorphosis.ai.hive.HiveTravel;
 import mod.azure.ovomorphosis.ai.hive.HostFinder;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
@@ -103,15 +105,6 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
     /** Minimum ticks between LURE_TARGET selections (30s), set only when it's actually the winning goal. */
     private static final int LURE_COOLDOWN_TICKS = 600;
 
-    /**
-     * Multiplier applied to straight-line distance to approximate the ordinary route's real cost for
-     * {@link HiveMemory#findVentShortcut} — actual pathfinding winds around obstacles and (for a wall-crawler) through
-     * tunnels, so straight-line distance alone understates it. This is a heuristic, not a literal A* node count; see
-     * {@code BuildHiveAction}/{@code HiveMemory} docs for why splicing vent edges into the real pathfinder wasn't
-     * attempted.
-     */
-    private static final double ORDINARY_ROUTE_ESTIMATE_MULTIPLIER = 1.6D;
-
     /** Minimum straight-line distance to the target before a vent shortcut is even worth evaluating. */
     private static final double VENT_MIN_TARGET_DIST = 15.0D;
 
@@ -138,6 +131,14 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
     /** Minimum ticks between VENT_TRAVERSAL selections, set only once it's actually the winning goal. */
     private static final int VENT_TRAVERSAL_COOLDOWN_TICKS = 200;
+
+    private static final int VENT_FAILURE_COOLDOWN_TICKS = 600;
+
+    private static final double VENT_REPEAT_RANGE_SQR = 8.0D * 8.0D;
+
+    private static final float RECOVER_SCORE = 80f;
+
+    private static final float RECOVERING_SCORE = 95f;
 
     /**
      * How far a known nest breach can be from the mob and still be worth traveling to repair — wider than most
@@ -219,6 +220,9 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         var criticalHealth = healthFraction <= RETREAT_HEALTH_FRACTION;
         var woundedHealth = !criticalHealth && healthFraction <= WOUNDED_HEALTH_FRACTION;
         var healthyAggressive = healthFraction > WOUNDED_HEALTH_FRACTION;
+        var canRest = RecoverAction.canRest(mob, cooldowns);
+        var recovering = canRest
+            && blackboard.get(CommonBlackboardKeys.ACTIVE_GOAL_TYPE) == AiGoalType.RETREAT_TO_RESIN;
 
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         if (memory != null) {
@@ -314,14 +318,21 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 retreatScore = hasWebInRange ? 20f : 10f;
             }
         } else if (criticalHealth) {
-            retreatScore = darkHaven.isPresent() ? 95f : (hasWebInRange ? 80f : 45f);
-            seekDarknessScore += 35f + (ambientLight > 2 ? 15f : 0f);
+            retreatScore = darkHaven.isPresent() ? 95f : RECOVER_SCORE;
+            if (!hasWebInRange) {
+                seekDarknessScore += 35f + (ambientLight > 2 ? 15f : 0f);
+            }
             huntScore = Math.max(0f, huntScore - 40f);
             ambushScore = Math.max(0f, ambushScore - 20f);
 
             if (atDarkHaven && hasTarget) {
                 ambushFromDarknessScore += opponentIsWeak ? 60f : 25f;
             }
+        }
+
+        if (recovering) {
+            retreatScore = Math.max(retreatScore, RECOVERING_SCORE);
+            huntScore = Math.max(0f, huntScore - 40f);
         }
 
         var pursuitDistSq = hasTarget ? mob.distanceToSqr(target) : 0.0;
@@ -353,12 +364,14 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         if (
             memory != null
                 && hasTarget
+                && !criticalHealth
+                && !recovering
                 && cooldowns.ready(AiKeys.VENT_TRAVERSAL_COOLDOWN)
                 && mob.distanceToSqr(target) >= VENT_MIN_TARGET_DIST * VENT_MIN_TARGET_DIST
         ) {
-            var ordinaryEstimate = Math.sqrt(mob.distanceToSqr(target)) * ORDINARY_ROUTE_ESTIMATE_MULTIPLIER;
-            ventRoute = memory
-                .findVentShortcut(mob.level(), mob.blockPosition(), target.blockPosition(), ordinaryEstimate)
+            ventRoute = HiveTravel
+                .findShortcut(mob.level(), memory, mob.blockPosition(), target.blockPosition())
+                .filter(route -> !isRepeatTrip(route, blackboard, cooldowns))
                 .orElse(null);
         }
 
@@ -393,6 +406,11 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                     }
                     if (failedGoal == AiGoalType.EXPAND_HIVE) {
                         recordHiveStuckFailure(blackboard, gfc, tick);
+                    }
+                    if (failedGoal == AiGoalType.VENT_TRAVERSAL) {
+                        cooldowns.set(AiKeys.VENT_TRAVERSAL_COOLDOWN, VENT_FAILURE_COOLDOWN_TICKS);
+                        ventRoute = null;
+                        ventScore = 0f;
                     }
                 }
                 case FAILED_TARGET_LOST -> {
@@ -525,7 +543,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 tick
             );
 
-        var captureScore = criticalHealth || fireDangerActive || isUnderAttack(mob)
+        var captureScore = criticalHealth || recovering || fireDangerActive || isUnderAttack(mob)
             ? 0f
             : scoreCapture(mob, memory, cooldowns, hasTarget ? target : null, tick);
 
@@ -539,7 +557,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         lightsScore = Math.max(0f, lightsScore);
         hiveScore = Math.max(0f, hiveScore);
         defendScore = Math.max(0f, defendScore);
-        retreatScore = Math.max(0f, retreatScore);
+        retreatScore = canRest ? Math.max(0f, retreatScore) : 0f;
         investigateScore = Math.max(0f, investigateScore);
         seekDarknessScore = Math.max(0f, seekDarknessScore);
         ambushFromDarknessScore = Math.max(0f, ambushFromDarknessScore);
@@ -790,6 +808,23 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
         var duration = Math.min(HIVE_STUCK_MAX_COOLDOWN_TICKS, HIVE_STUCK_BASE_COOLDOWN_TICKS * streak);
         gfc.recordFailure(AiGoalType.EXPAND_HIVE, tick, duration);
+    }
+
+    private static boolean isRepeatTrip(
+        HiveMemory.VentRoute route,
+        Blackboard blackboard,
+        CooldownTracker cooldowns
+    ) {
+        if (cooldowns.ready(AiKeys.VENT_REPEAT_COOLDOWN)) {
+            return false;
+        }
+
+        return isNear(route.exit(), blackboard.get(AiKeys.LAST_VENT_EXIT))
+            || isNear(route.exit(), blackboard.get(AiKeys.LAST_VENT_ENTRANCE));
+    }
+
+    private static boolean isNear(BlockPos vent, BlockPos previous) {
+        return previous != null && vent.distSqr(previous) <= VENT_REPEAT_RANGE_SQR;
     }
 
     private static boolean isUnderAttack(XenomorphEntity mob) {

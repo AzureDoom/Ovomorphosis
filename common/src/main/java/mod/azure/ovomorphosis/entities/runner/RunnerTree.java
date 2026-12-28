@@ -5,7 +5,6 @@ import com.azure.azurecortex.action.combat.AttackSelector;
 import com.azure.azurecortex.api.behavior.BehaviorNode;
 import com.azure.azurecortex.api.behavior.BehaviorResult;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
-import com.azure.azurecortex.runtime.InterruptCategory;
 import net.minecraft.tags.FluidTags;
 
 import java.util.List;
@@ -33,20 +32,12 @@ import mod.azure.ovomorphosis.util.ModTags;
  */
 public class RunnerTree {
 
-    /**
-     * Health fraction at or below which health is treated as a life-threatening emergency capable of preempting a
-     * {@link InterruptCategory#LOCKED} action (e.g. mid-{@code swipeCombo}/ {@code tailPunish}). Mirrors
-     * {@code XenomorphTree.CRITICAL_HEALTH_FRACTION} — deliberately lower than the planner's softer low-health
-     * threshold so the two don't fight: the planner's normal RETREAT_TO_RESIN goal handles the common case, and this
-     * only engages when things are dire enough to justify breaking through a lock.
-     */
-    private static final float CRITICAL_HEALTH_FRACTION = 0.15f;
-
     public static BehaviorNode<RunnerEntity, AiGoalType> create() {
         var dodge = new DodgeProjectileAction<RunnerEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<RunnerEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<RunnerEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
         var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.28D, 25);
+        var recover = new RecoverAction<RunnerEntity>(90, 0.36D);
         var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.4D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<RunnerEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<RunnerEntity, AiGoalType>(95);
@@ -151,27 +142,14 @@ public class RunnerTree {
                 return BehaviorResult.run(fleeExplosive, 120);
             }
 
-            if (
-                runner.getMaxHealth() > 0f
-                    && runner.getHealth() <= runner.getMaxHealth() * CRITICAL_HEALTH_FRACTION
-            ) {
-                var memory = blackboard.get(AiKeys.HIVE_MEMORY);
-                var safeHaven = memory != null
-                    ? memory.findNearestOwnedWebCross(runner.level(), runner.blockPosition(), 128.0D)
-                        .orElse(null)
-                    : null;
-                if (safeHaven != null) {
-                    blackboard.set(CommonBlackboardKeys.DESTINATION, safeHaven);
-                    return BehaviorResult.runEmergency(destinationMove, 122);
-                }
+            var canRest = RecoverAction.canRest(runner, cooldowns);
+
+            if (canRest && RecoverAction.isCritical(runner)) {
+                return BehaviorResult.runEmergency(recover, 122);
             }
 
-            if (goalType == AiGoalType.RETREAT_TO_RESIN) {
-                var dest = blackboard.get(CommonBlackboardKeys.GOAL_DESTINATION);
-                if (dest != null) {
-                    blackboard.set(CommonBlackboardKeys.DESTINATION, dest);
-                    return BehaviorResult.run(destinationMove, 90);
-                }
+            if (canRest && goalType == AiGoalType.RETREAT_TO_RESIN) {
+                return BehaviorResult.run(recover, 90);
             }
 
             if (goalType == AiGoalType.SEEK_DARKNESS && currentTarget == null) {

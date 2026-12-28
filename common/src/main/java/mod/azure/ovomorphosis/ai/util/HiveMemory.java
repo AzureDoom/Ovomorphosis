@@ -227,14 +227,11 @@ public final class HiveMemory {
      */
     private static final double VENT_TRAVERSAL_COST = 20.0D;
 
-    /**
-     * A vent route qualifies once its total is under {@code ordinaryEstimate * VENT_SHORTCUT_MARGIN}. Set above 1.0
-     * deliberately: {@code ordinaryEstimate} is only a straight-line-distance proxy for the real walked/crawled path
-     * (see {@code XenomorphGoalPlanner#ORDINARY_ROUTE_ESTIMATE_MULTIPLIER}), which is itself an underestimate of the
-     * real route around obstacles — so a vent route that comes out slightly *more* than the straight-line estimate is
-     * still very plausibly a real shortcut, not just noise.
-     */
-    private static final double VENT_SHORTCUT_MARGIN = 1.2D;
+    private static final double VENT_DETOUR_ALLOWANCE = 1.9D;
+
+    private static final double MAX_VENT_DETOUR = 24.0D;
+
+    private static final double MIN_VENT_PROGRESS = 12.0D;
 
     private final Map<BlockPos, HiveVentNode> ventNodes = new LinkedHashMap<>();
 
@@ -412,26 +409,14 @@ public final class HiveMemory {
         }
     }
 
-    /**
-     * Finds the cheapest known vent shortcut from {@code from} to {@code to}, if any beats {@code ordinaryEstimate} (an
-     * approximate cost of the normal route, supplied by the caller — see {@code XenomorphGoalPlanner}) by at least
-     * {@link #VENT_SHORTCUT_MARGIN}. Only considers vent blocks this hive itself placed/registered, which is what keeps
-     * vent travel a territory perk of a mature hive rather than a global shortcut network — an isolated xenomorph with
-     * no built-up vent network simply never has a candidate here.
-     *
-     * @param level            the level to validate live vent blocks against
-     * @param from             the mob's current position
-     * @param to               the mob's destination (typically the target's position)
-     * @param ordinaryEstimate an approximate cost of the ordinary route, in the same units as distance (blocks)
-     * @return the cheapest qualifying route, or empty if none beats the ordinary route by enough to be worth it
-     */
-    public Optional<VentRoute> findVentShortcut(Level level, BlockPos from, BlockPos to, double ordinaryEstimate) {
+    public Optional<VentRoute> findVentShortcut(Level level, BlockPos from, BlockPos to) {
         if (ventNodes.isEmpty())
             return Optional.empty();
 
+        var direct = Math.sqrt(from.distSqr(to));
         BlockPos bestEntrance = null;
         BlockPos bestExit = null;
-        var bestTotal = Double.MAX_VALUE;
+        var bestTotal = direct * VENT_DETOUR_ALLOWANCE;
 
         for (var entry : ventNodes.entrySet()) {
             var entrance = entry.getKey();
@@ -443,7 +428,7 @@ public final class HiveMemory {
                 continue;
 
             var distToEntrance = Math.sqrt(from.distSqr(entrance));
-            if (distToEntrance >= bestTotal)
+            if (distToEntrance >= bestTotal || distToEntrance > MAX_VENT_DETOUR)
                 continue;
 
             for (var exit : node.linkedExits()) {
@@ -453,7 +438,12 @@ public final class HiveMemory {
                 if (!level.getBlockState(exit).is(ModTags.VENT_BLOCKS))
                     continue;
 
-                var total = distToEntrance + VENT_TRAVERSAL_COST + Math.sqrt(exit.distSqr(to));
+                var remaining = Math.sqrt(exit.distSqr(to));
+
+                if (remaining > direct - MIN_VENT_PROGRESS)
+                    continue;
+
+                var total = distToEntrance + VENT_TRAVERSAL_COST + remaining;
                 if (total < bestTotal) {
                     bestTotal = total;
                     bestEntrance = entrance;
@@ -462,10 +452,7 @@ public final class HiveMemory {
             }
         }
 
-        if (bestEntrance == null || bestTotal >= ordinaryEstimate * VENT_SHORTCUT_MARGIN)
-            return Optional.empty();
-
-        return Optional.of(new VentRoute(bestEntrance, bestExit));
+        return bestEntrance == null ? Optional.empty() : Optional.of(new VentRoute(bestEntrance, bestExit));
     }
 
     public List<BlockPos> getVentExits(BlockPos vent) {

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.ai.hive.VentCrawl;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ModTags;
@@ -68,6 +69,8 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
 
     /** Approximate crawl speed used to convert entrance-exit distance into a traversal duration, in blocks/tick. */
     private static final double VENT_CRAWL_SPEED = 0.35D;
+
+    private static final int REPEAT_TICKS = 1200;
 
     private static final int MIN_TRAVERSAL_TICKS = 30;
 
@@ -131,13 +134,19 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
         ticksInPhase++;
 
         return switch (phase) {
-            case WAITING_TO_ENTER -> tickWaitingToEnter(mob, level, memory);
+            case WAITING_TO_ENTER -> tickWaitingToEnter(mob, level, memory, blackboard, cooldowns);
             case TRAVERSING -> tickTraversing(mob, level, memory);
             case WAITING_TO_EXIT -> tickWaitingToExit(mob, level, memory);
         };
     }
 
-    private ActionOutcome<G> tickWaitingToEnter(E mob, Level level, HiveMemory memory) {
+    private ActionOutcome<G> tickWaitingToEnter(
+        E mob,
+        Level level,
+        HiveMemory memory,
+        Blackboard blackboard,
+        CooldownTracker cooldowns
+    ) {
         if (!level.getBlockState(entrance).is(ModTags.VENT_BLOCKS)) {
             memory.evictStaleVentBlocks(level);
             return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION, entrance);
@@ -154,6 +163,9 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
 
         memory.setVentBlocked(entrance, false);
         enterVent(mob, level, memory);
+        blackboard.set(AiKeys.LAST_VENT_ENTRANCE, entrance);
+        blackboard.set(AiKeys.LAST_VENT_EXIT, exit);
+        cooldowns.set(AiKeys.VENT_REPEAT_COOLDOWN, REPEAT_TICKS);
         return ActionOutcome.running();
     }
 
@@ -231,6 +243,12 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
     }
 
     private static BlockPos findOpening(Level level, BlockPos vent) {
+        var tall = VentCrawl.findOpening(level, vent);
+
+        if (tall != null) {
+            return tall;
+        }
+
         for (var direction : Direction.values()) {
             var opening = vent.relative(direction);
 
@@ -259,6 +277,8 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
         if (everHidden) {
+            var opening = findOpening(mob.level(), entrance);
+            mob.setPos(opening.getX() + 0.5D, opening.getY(), opening.getZ() + 0.5D);
             mob.setInvisible(false);
             mob.noPhysics = false;
         }

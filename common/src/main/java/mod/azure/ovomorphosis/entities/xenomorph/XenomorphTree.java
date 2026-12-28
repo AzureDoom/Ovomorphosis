@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.behavior.BehaviorResult;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.runtime.CooldownTracker;
-import com.azure.azurecortex.runtime.InterruptCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 
@@ -19,6 +18,7 @@ import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
+import mod.azure.ovomorphosis.ai.hive.VentCrawl;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.util.ModTags;
@@ -50,21 +50,6 @@ public class XenomorphTree {
 
     private static final double WEB_FAR_SQ = 50.0 * 50.0;
 
-    /**
-     * Health fraction at or below which health is treated as a life-threatening emergency capable of preempting a
-     * {@link InterruptCategory#LOCKED} action. Deliberately lower than the planner's softer
-     * {@code RETREAT_HEALTH_FRACTION} (30%) so the two don't fight: the planner's normal retreat goal handles the
-     * common case, and this only engages when things are dire enough to justify breaking through a lock.
-     */
-    private static final float CRITICAL_HEALTH_FRACTION = 0.15f;
-
-    /**
-     * Max local light level a hive position can have and still count as a viable dark hideout. Mirrors
-     * {@code XenomorphGoalPlanner.DARK_HAVEN_MAX_LIGHT} so the tree's emergency interrupt and the planner's ordinary
-     * retreat goal agree on where "safety" actually is.
-     */
-    private static final int DARK_HAVEN_MAX_LIGHT = 4;
-
     /** Squared distance at which a mob heading for a vent entrance is considered to have arrived at it. */
     private static final double VENT_ARRIVAL_RANGE_SQR = 2.0 * 2.0;
 
@@ -77,6 +62,7 @@ public class XenomorphTree {
         var fleeFire = new FleeFireAction<XenomorphEntity, AiGoalType>(125);
         var fleeExplosive = new ExplosiveFleeAction<XenomorphEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
         var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.32D, 25);
+        var recover = new RecoverAction<XenomorphEntity>(90, 0.36D);
         var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.36D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<XenomorphEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<XenomorphEntity, AiGoalType>(95);
@@ -205,37 +191,18 @@ public class XenomorphTree {
                 return BehaviorResult.run(fleeExplosive, 120);
             }
 
-            if (
-                xenomorph.getMaxHealth() > 0f
-                    && xenomorph.getHealth() <= xenomorph.getMaxHealth() * CRITICAL_HEALTH_FRACTION
-            ) {
-                var memory = blackboard.get(AiKeys.HIVE_MEMORY);
-                var safeHaven = memory != null
-                    ? memory.findNearestDarkOwnedWebCross(
-                        xenomorph.level(),
-                        xenomorph.blockPosition(),
-                        128.0D,
-                        DARK_HAVEN_MAX_LIGHT
-                    )
-                        .or(() -> memory.findNearestOwnedWebCross(xenomorph.level(), xenomorph.blockPosition(), 128.0D))
-                        .orElse(null)
-                    : null;
-                if (safeHaven != null) {
-                    blackboard.set(CommonBlackboardKeys.DESTINATION, safeHaven);
-                    return BehaviorResult.runEmergency(destinationMove, 122);
-                }
+            var canRest = RecoverAction.canRest(xenomorph, cooldowns);
+
+            if (canRest && RecoverAction.isCritical(xenomorph)) {
+                return BehaviorResult.runEmergency(recover, 122);
             }
 
             if (CaptureHostAction.isHoldingHost(xenomorph)) {
                 return BehaviorResult.run(captureHost, 112);
             }
 
-            if (goalType == AiGoalType.RETREAT_TO_RESIN) {
-                var dest = blackboard.get(CommonBlackboardKeys.GOAL_DESTINATION);
-                if (dest != null) {
-                    blackboard.set(CommonBlackboardKeys.DESTINATION, dest);
-                    return BehaviorResult.run(destinationMove, 90);
-                }
+            if (canRest && goalType == AiGoalType.RETREAT_TO_RESIN) {
+                return BehaviorResult.run(recover, 90);
             }
 
             if (goalType == AiGoalType.LURE_TARGET) {
@@ -255,7 +222,8 @@ public class XenomorphTree {
                 if (entrance != null && exit != null) {
                     var arrivedAtEntrance = xenomorph.blockPosition().distSqr(entrance) <= VENT_ARRIVAL_RANGE_SQR;
                     if (!arrivedAtEntrance) {
-                        blackboard.set(CommonBlackboardKeys.DESTINATION, entrance);
+                        var opening = VentCrawl.findOpening(xenomorph.level(), entrance);
+                        blackboard.set(CommonBlackboardKeys.DESTINATION, opening == null ? entrance : opening);
                         return BehaviorResult.run(destinationMove, 90);
                     }
                     return BehaviorResult.run(ventTraversal, 90);

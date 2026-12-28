@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.LightLayer;
 
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
+import mod.azure.ovomorphosis.ai.actions.RecoverAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
@@ -77,6 +78,9 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
 
         var healthFraction = mob.getHealth() / mob.getMaxHealth();
         var lowHealth = healthFraction <= RETREAT_HEALTH_FRACTION;
+        var canRest = RecoverAction.canRest(mob, cooldowns);
+        var recovering = canRest
+            && blackboard.get(CommonBlackboardKeys.ACTIVE_GOAL_TYPE) == AiGoalType.RETREAT_TO_RESIN;
 
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         var nearWeb = memory != null
@@ -129,7 +133,7 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
         if (tooBright && !hasTarget) {
             seekDarknessScore = 30f + ambientLight * 2f;
         }
-        if (lowHealth && ambientLight > 2) {
+        if (lowHealth && !hasWebInRange && ambientLight > 2) {
             seekDarknessScore += 25f;
         }
         if (hasTarget && tooBright) {
@@ -140,10 +144,11 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
             lightsScore = 20f + ambientLight * 3f;
         }
 
-        if (lowHealth && hasWebInRange) {
-            retreatScore = 80f;
+        if (recovering) {
+            retreatScore = 95f;
+            huntScore = Math.max(0f, huntScore - 40f);
         } else if (lowHealth) {
-            retreatScore = 40f;
+            retreatScore = 80f;
         }
 
         var lastSeenPos = blackboard.get(CommonBlackboardKeys.LAST_SEEN_POS);
@@ -271,7 +276,7 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
         breakScore = Math.max(0f, breakScore);
         lightsScore = Math.max(0f, lightsScore);
         defendScore = Math.max(0f, defendScore);
-        retreatScore = Math.max(0f, retreatScore);
+        retreatScore = canRest ? Math.max(0f, retreatScore) : 0f;
         investigateScore = Math.max(0f, investigateScore);
         seekDarknessScore = Math.max(0f, seekDarknessScore);
         ambushFromDarknessScore = Math.max(0f, ambushFromDarknessScore);
