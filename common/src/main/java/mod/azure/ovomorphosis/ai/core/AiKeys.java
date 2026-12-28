@@ -83,6 +83,8 @@ public final class AiKeys {
 
     public static final String HOST_CAPTURE_PAUSE = "host_capture_pause";
 
+    public static final String CORNERED_COOLDOWN = "cornered_cooldown";
+
     /** Cooldown between light-source destruction scans. */
     public static final String LIGHT_SCAN_COOLDOWN = "light_scan_cooldown";
 
@@ -125,6 +127,15 @@ public final class AiKeys {
 
     /** Cooldown between {@code VENT_TRAVERSAL} selections. */
     public static final String VENT_TRAVERSAL_COOLDOWN = "vent_traversal_cooldown";
+
+    public static final BlackboardKey<BlockPos> LAST_VENT_ENTRANCE = BlackboardKey.of(
+        "last_vent_entrance",
+        BlockPos.class
+    );
+
+    public static final BlackboardKey<BlockPos> LAST_VENT_EXIT = BlackboardKey.of("last_vent_exit", BlockPos.class);
+
+    public static final String VENT_REPEAT_COOLDOWN = "vent_repeat_cooldown";
 
     /** Cooldown between {@code HiveMemory#syncVentBlocksNear} scans — see that method's docs for why it's gated. */
     public static final String VENT_SYNC_COOLDOWN = "vent_sync_cooldown";
