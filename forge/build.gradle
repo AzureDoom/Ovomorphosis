@@ -84,6 +84,11 @@ if (keyPropsFile.exists()) {
         changelog = rootProject.file("changelog.md").text
         type = STABLE
         modLoaders.add("forge")
+        def optionalMods = [
+                "nerospace", "ad-astra", "burnt", "burnt-basic", "mutant-monsters", "naturalist",
+                "living-things", "mobs-of-mythology", "guard-villagers", "sgjourney",
+                "bosses-of-mass-destruction-forge"
+        ]
 
         curseforge {
             projectId = project.curseforgeID
@@ -93,6 +98,7 @@ if (keyPropsFile.exists()) {
             requires {
                 slug = "azurelib"
             }
+            optionalMods.each { optional(it) }
             javaVersions.add(JavaVersion.VERSION_17)
             client = true
             server = true
@@ -104,6 +110,7 @@ if (keyPropsFile.exists()) {
             requires {
                 slug = "azurelib"
             }
+            optionalMods.each { optional(it) }
             environment = CLIENT_AND_SERVER
         }
 

@@ -38,6 +38,11 @@ public record ModTags() {
         CommonMod.modResource("danger_blocks")
     );
 
+    public static final TagKey<Block> FIRE_BLOCKS = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("fire_blocks")
+    );
+
     public static final TagKey<Block> ACID_RESISTANT_BLOCKS = TagKey.create(
         Registries.BLOCK,
         CommonMod.modResource("acid_resistant")
@@ -66,6 +71,11 @@ public record ModTags() {
     public static final TagKey<EntityType<?>> BIG_ANIMAL_HOSTS = TagKey.create(
         Registries.ENTITY_TYPE,
         CommonMod.modResource("big_animal_hosts")
+    );
+
+    public static final TagKey<EntityType<?>> STATIC_HEAD_HOSTS = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("static_head_hosts")
     );
 
     public static final TagKey<EntityType<?>> XENO_GRAB_BLACKLIST = TagKey.create(

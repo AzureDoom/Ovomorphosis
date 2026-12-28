@@ -242,6 +242,14 @@
     {
       "id": "ad_astra:pygro_brute",
       "required": false
+    },
+    {
+      "id": "nerospace:alien_villager",
+      "required": false
+    },
+    {
+      "id": "nerospace:xertz_stalker",
+      "required": false
     }
   ]
 }

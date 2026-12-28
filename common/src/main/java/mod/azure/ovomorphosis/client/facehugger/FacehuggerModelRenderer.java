@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import mod.azure.ovomorphosis.client.XenoModelRenderer;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
+import mod.azure.ovomorphosis.util.ModTags;
 
 /**
  * Credit to Boston for this code
@@ -77,8 +78,9 @@ public class FacehuggerModelRenderer extends XenoModelRenderer<FacehuggerEntity>
         EntityHeadData data
     ) {
         var bodyYaw = Mth.rotLerp(partialTick, host.yBodyRotO, host.yBodyRot);
-        var headYaw = Mth.rotLerp(partialTick, host.yHeadRotO, host.yHeadRot) - bodyYaw;
-        var headPitch = Mth.lerp(partialTick, host.xRotO, host.getXRot());
+        var staticHead = host.getType().is(ModTags.STATIC_HEAD_HOSTS);
+        var headYaw = staticHead ? 0.0F : Mth.rotLerp(partialTick, host.yHeadRotO, host.yHeadRot) - bodyYaw;
+        var headPitch = staticHead ? 0.0F : Mth.lerp(partialTick, host.xRotO, host.getXRot());
 
         poseStack.mulPose(Axis.YN.rotationDegrees(bodyYaw));
         poseStack.mulPose(Axis.YN.rotationDegrees(headYaw));

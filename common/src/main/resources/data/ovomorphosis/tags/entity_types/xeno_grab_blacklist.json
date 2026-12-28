@@ -140,6 +140,18 @@
     {
       "id": "atomicdawn:mister_handy",
       "required": false
+    },
+    {
+      "id": "nerospace:ruin_warden",
+      "required": false
+    },
+    {
+      "id": "nerospace:salvage_drone",
+      "required": false
+    },
+    {
+      "id": "nerospace:quartz_crawler",
+      "required": false
     }
   ]
 }

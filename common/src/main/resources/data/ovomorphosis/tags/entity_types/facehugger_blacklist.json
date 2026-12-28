@@ -141,22 +141,34 @@
     },
     {
       "id": "bosses_of_mass_destruction:lich",
-    "required": false
+      "required": false
     },
     {
       "id": "bosses_of_mass_destruction:obsidilith",
-    "required": false
+      "required": false
     },
     {
       "id": "bosses_of_mass_destruction:gauntlet",
-    "required": false
+      "required": false
     },
     {
       "id": "bosses_of_mass_destruction:void_blossom",
-    "required": false
+      "required": false
     },
     {
       "id": "livingthings:nether_knight",
+      "required": false
+    },
+    {
+      "id": "nerospace:ruin_warden",
+      "required": false
+    },
+    {
+      "id": "nerospace:salvage_drone",
+      "required": false
+    },
+    {
+      "id": "nerospace:quartz_crawler",
       "required": false
     }
   ]

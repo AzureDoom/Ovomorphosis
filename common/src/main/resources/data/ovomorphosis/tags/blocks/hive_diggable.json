@@ -24,6 +24,430 @@
     "minecraft:crimson_nylium",
     "minecraft:infested_stone",
     "minecraft:infested_deepslate",
-    "minecraft:muddy_mangrove_roots"
+    "minecraft:muddy_mangrove_roots",
+    {
+      "id": "nerospace:regolith",
+      "required": false
+    },
+    {
+      "id": "nerospace:red_regolith",
+      "required": false
+    },
+    {
+      "id": "nerospace:martian_sandstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:martian_sandstone_strata_1",
+      "required": false
+    },
+    {
+      "id": "nerospace:martian_sandstone_strata_2",
+      "required": false
+    },
+    {
+      "id": "nerospace:martian_sandstone_strata_3",
+      "required": false
+    },
+    {
+      "id": "nerospace:martian_sandstone_strata_4",
+      "required": false
+    },
+    {
+      "id": "nerospace:lunar_basalt",
+      "required": false
+    },
+    {
+      "id": "nerospace:anorthosite",
+      "required": false
+    },
+    {
+      "id": "nerospace:crater_glass",
+      "required": false
+    },
+    {
+      "id": "nerospace:helium3_pocket",
+      "required": false
+    },
+    {
+      "id": "nerospace:basalt_column",
+      "required": false
+    },
+    {
+      "id": "nerospace:dry_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:ashstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:ember_cracked_ashstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:ash_layer",
+      "required": false
+    },
+    {
+      "id": "nerospace:sulfur_crust",
+      "required": false
+    },
+    {
+      "id": "nerospace:basalt_spire",
+      "required": false
+    },
+    {
+      "id": "nerospace:magma_glass",
+      "required": false
+    },
+    {
+      "id": "nerospace:scorched_basalt",
+      "required": false
+    },
+    {
+      "id": "nerospace:sunbaked_regolith",
+      "required": false
+    },
+    {
+      "id": "nerospace:caloris_glass",
+      "required": false
+    },
+    {
+      "id": "nerospace:venus_basalt",
+      "required": false
+    },
+    {
+      "id": "nerospace:acid_crust",
+      "required": false
+    },
+    {
+      "id": "nerospace:pyrite_sand",
+      "required": false
+    },
+    {
+      "id": "nerospace:perchlorate_crust",
+      "required": false
+    },
+    {
+      "id": "nerospace:metallic_hydrogen",
+      "required": false
+    },
+    {
+      "id": "nerospace:ammonia_cloudstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:red_spot_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:saturn_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:ring_dust_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:gold_haze_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:uranus_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:methane_slate",
+      "required": false
+    },
+    {
+      "id": "nerospace:cyan_cloudstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:neptune_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:wind_ridge_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:dark_storm_basalt",
+      "required": false
+    },
+    {
+      "id": "nerospace:nitrogen_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:tholin_frost",
+      "required": false
+    },
+    {
+      "id": "nerospace:pluto_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:ganymede_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:grooved_terrain",
+      "required": false
+    },
+    {
+      "id": "nerospace:ganymede_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:callisto_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:crater_regolith",
+      "required": false
+    },
+    {
+      "id": "nerospace:callisto_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:permafrost",
+      "required": false
+    },
+    {
+      "id": "nerospace:packed_cryo_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:aurora_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:methane_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:nyx_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:dawnband_stone",
+      "required": false
+    },
+    {
+      "id": "nerospace:xertz_soil",
+      "required": false
+    },
+    {
+      "id": "nerospace:shard_drift",
+      "required": false
+    },
+    {
+      "id": "nerospace:lineae_salt",
+      "required": false
+    },
+    {
+      "id": "nerospace:tholin_sand",
+      "required": false
+    },
+    {
+      "id": "nerospace:tholin_sandstone",
+      "required": false
+    },
+    {
+      "id": "nerospace:titan_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:methane_frost",
+      "required": false
+    },
+    {
+      "id": "nerospace:cryolava_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:europa_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:chaos_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:shell_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:vent_basalt",
+      "required": false
+    },
+    {
+      "id": "nerospace:deuterium_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:oxidant_ice",
+      "required": false
+    },
+    {
+      "id": "nerospace:asteroid_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:asteroid_regolith",
+      "required": false
+    },
+    {
+      "id": "nerospace:chondrite",
+      "required": false
+    },
+    {
+      "id": "nerospace:meteor_rock",
+      "required": false
+    },
+    {
+      "id": "nerospace:void_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:sunglass_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:crazed_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:twilight_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:rose_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:smoke_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:mirror_crystal",
+      "required": false
+    },
+    {
+      "id": "nerospace:crystal_spire",
+      "required": false
+    },
+    {
+      "id": "nerospace:bio_bark_log",
+      "required": false
+    },
+    {
+      "id": "nerospace:glowcap_block",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:nerosium_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:deepslate_nerosium_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:nerosteel_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:xertz_quartz_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:amber_sap_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:ilmenite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:hematite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:cindrite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:glacite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:voidglass_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:brine_salt_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:vent_sulfide_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:clathrate_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:cinnabar_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:tesserite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:jovium_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:cronium_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:caelite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:abyssite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:charonite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:ganymedite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:callistite_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:ferronickel_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:iridium_ore",
+      "required": false
+    },
+    {
+      "id": "nerolandcore:embedded_meteor_ore",
+      "required": false
+    }
   ]
 }
