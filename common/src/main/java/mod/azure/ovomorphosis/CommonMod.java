@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import mod.azure.ovomorphosis.compat.XenomorphTypesCompat;
 import mod.azure.ovomorphosis.config.OvomorphosisConfig;
 import mod.azure.ovomorphosis.registry.*;
 
@@ -28,6 +29,7 @@ public class CommonMod {
         SoundRegistry.initialize();
         BlockRegistry.initialize();
         ItemRegistry.initialize();
+        XenomorphTypesCompat.registerScanner();
     }
 
     public static OvomorphosisConfig getConfig() {

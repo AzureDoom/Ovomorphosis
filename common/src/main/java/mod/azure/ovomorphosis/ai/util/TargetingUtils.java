@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Predicate;
 
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.compat.XenomorphTypesCompat;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
 import mod.azure.ovomorphosis.infection.InfectionManager;
@@ -102,6 +103,7 @@ public final class TargetingUtils {
             !e.isSpectator() &&
             !(e instanceof Player p && (p.isCreative() || p.isSpectator())) &&
             !(e instanceof AbstractAlienEntity) &&
+            !XenomorphTypesCompat.blocksHost(e) &&
             e.getPassengers().stream().noneMatch(AbstractAlienEntity.class::isInstance) &&
             !e.hasControllingPassenger() &&
             !e.getType().is(ModTags.TARGET_BLACKLIST) &&
@@ -190,7 +192,7 @@ public final class TargetingUtils {
         if (isFacehuggerAttached(target))
             return false;
 
-        return !InfectionManager.isInfected(target);
+        return !InfectionManager.isInfected(target) && !XenomorphTypesCompat.blocksHost(target);
     }
 
     public static boolean faceHuggerTest(LivingEntity self, LivingEntity target) {

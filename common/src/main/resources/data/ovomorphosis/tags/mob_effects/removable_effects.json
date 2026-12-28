@@ -5,6 +5,14 @@
     {
       "id": "#gigeresque:gigstatuseffects",
       "required": false
+    },
+    {
+      "id": "xenomorph_types:gestation",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:corrosion",
+      "required": false
     }
   ]
 }

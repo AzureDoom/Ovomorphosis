@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.blocks.ResinWebBlockEntity;
+import mod.azure.ovomorphosis.compat.XenomorphTypesCompat;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
 import mod.azure.ovomorphosis.network.NetworkDispatcher;
@@ -270,7 +271,7 @@ public final class EggmorphTracker {
             var webStillExists = sameDimension
                 && level.getBlockEntity(pending.pos()) instanceof ResinWebBlockEntity;
 
-            if (!webStillExists || phase == Phase.DONE || !living.isAlive()) {
+            if (!webStillExists || phase == Phase.DONE || !living.isAlive() || XenomorphTypesCompat.blocksHost(living)) {
                 living.setNoGravity(pending.hadNoGravity());
                 living.noPhysics = false;
                 continue;
@@ -295,7 +296,7 @@ public final class EggmorphTracker {
     public void onEntityInside(LivingEntity entity) {
         var holder = HELD.get(entity.getUUID());
 
-        if (holder != null && !holder.equals(blockPos) || !isInsideBlock(entity)) {
+        if (holder != null && !holder.equals(blockPos) || !isInsideBlock(entity) || XenomorphTypesCompat.blocksHost(entity)) {
             return;
         }
 
@@ -329,6 +330,7 @@ public final class EggmorphTracker {
             if (
                 !entry.entity.isAlive() || TargetingUtils.isFacehuggerAttached(entry.entity)
                     || InfectionManager.isInfected(entry.entity)
+                    || XenomorphTypesCompat.blocksHost(entry.entity)
             ) {
                 releasePhysics(entry);
                 sendClear(entry);

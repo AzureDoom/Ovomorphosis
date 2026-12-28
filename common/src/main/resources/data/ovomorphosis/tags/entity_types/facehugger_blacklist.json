@@ -170,6 +170,10 @@
     {
       "id": "nerospace:quartz_crawler",
       "required": false
+    },
+    {
+      "id": "#ovomorphosis:compat/xenomorph_types",
+      "required": false
     }
   ]
 }

@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.compat.XenomorphTypesCompat;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.chestburster.ChestbursterEntity;
@@ -55,7 +56,7 @@ public final class InfectionManager {
     }
 
     public static void infect(LivingEntity host, int random) {
-        if (isInfected(host))
+        if (isInfected(host) || XenomorphTypesCompat.blocksHost(host))
             return;
 
         var duration = rollInfectionDuration(random);

@@ -40,6 +40,10 @@
     {
       "id": "#gigeresque:gigeresquemisc",
       "required": false
+    },
+    {
+      "id": "#ovomorphosis:compat/xenomorph_types_motion_trackable",
+      "required": false
     }
   ]
 }

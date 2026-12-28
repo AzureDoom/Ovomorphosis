@@ -1,0 +1,317 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "xenomorph_types:chest_burster_juvenile_runner",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:chest_burster_scout",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:chestburster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:chestburster_juvenile",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_chest_burster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_chest_juv",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:crusher_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:facehugger",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:mycelimorph_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:mycelio_chest_burster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:mycelio_chest_burster_juv",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:myceliomorph_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_chestburster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_friendly",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:runner_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_chestbuster_juv",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_drone",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_friendly",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:scout_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_chestburster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_drone",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_juv",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:shifter_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_chestburster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_chestburster_juvenile",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:spitter_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_chestburster",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_juv",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_queen_laying",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_queen_nesting",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:swimmer_worker",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:water_face_hugger",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:x_creeper",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_crusher",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_drone",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_mauler",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_praetorian",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_queen",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_runner",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_spitter",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_swimmer",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_warrior",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:xenomorph_worker",
+      "required": false
+    }
+  ]
+}

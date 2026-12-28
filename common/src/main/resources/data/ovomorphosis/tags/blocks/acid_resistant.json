@@ -216,6 +216,38 @@
     {
       "id": "sgjourney:zpm_hub",
       "required": false
+    },
+    {
+      "id": "xenomorph_types:hive_resin",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:hive_resin_layered",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:hive_resin_stem",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:resin_short",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:resin_medium",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:resin_long",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:reinforced_concrete",
+      "required": false
+    },
+    {
+      "id": "xenomorph_types:reinforced_glass",
+      "required": false
     }
   ]
 }
