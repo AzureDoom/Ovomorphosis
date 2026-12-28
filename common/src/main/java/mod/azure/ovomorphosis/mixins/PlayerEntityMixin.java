@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
+import mod.azure.ovomorphosis.items.InfectionScannerItem;
 
 @Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity {
@@ -30,15 +31,24 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             callbackInfo.setReturnValue(false);
     }
 
-    @Inject(method = { "interactOn" }, at = { @At("HEAD") }, cancellable = true)
+    @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
     protected void ovomorphosis$stopPlayerUsing(
         Entity entity,
         InteractionHand hand,
         Vec3 location,
         CallbackInfoReturnable<InteractionResult> cir
     ) {
-        if (this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance))
+        if (this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance)) {
             cir.setReturnValue(InteractionResult.FAIL);
+            return;
+        }
+
+        if (
+            this.isUsingItem()
+                && this.getUseItem().getItem() instanceof InfectionScannerItem
+        ) {
+            cir.setReturnValue(InteractionResult.FAIL);
+        }
     }
 
     @Inject(method = { "attack" }, at = { @At("HEAD") }, cancellable = true)
