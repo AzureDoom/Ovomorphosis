@@ -15,6 +15,7 @@
     {
       "id": "#gigeresque:nest_blocks",
       "required": false
-    }
+    },
+    "#ovomorphosis:fire_blocks"
   ]
 }

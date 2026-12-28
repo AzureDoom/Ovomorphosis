@@ -5,6 +5,14 @@
     {
       "id": "#gigeresque:black_fluid",
       "required": false
+    },
+    {
+      "id": "nerospace:methane",
+      "required": false
+    },
+    {
+      "id": "nerospace:flowing_methane",
+      "required": false
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "entity": "nerospace:frost_strider",
+  "size": [5, 5, 7],
+  "position": [-2.5, 25, -17],
+  "pivot": [0, 28, -10],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 3,
+    "follow_pitch": false
+  }
+}

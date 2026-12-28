@@ -62,6 +62,9 @@ if (keyPropsFile.exists()) {
             requires {
                 slug = "azurelib"
             }
+            optional {
+                slug = "nerospace"
+            }
             javaVersions.add(JavaVersion.VERSION_21)
             client = true
             server = true
@@ -72,6 +75,9 @@ if (keyPropsFile.exists()) {
             minecraftVersions.add("${minecraft_version}")
             requires {
                 slug = "azurelib"
+            }
+            optional {
+                slug = "nerospace"
             }
             environment = CLIENT_AND_SERVER
         }

@@ -11,7 +11,6 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.AABB;
@@ -41,8 +40,7 @@ public abstract class AbstractResinBlock extends Block {
         if (level.isClientSide())
             return;
 
-        var neighborState = level.getBlockState(pos);
-        if (!neighborState.is(Blocks.FIRE) && !neighborState.is(Blocks.SOUL_FIRE))
+        if (!isNextToFire(level, pos))
             return;
 
         var posHash = pos.asLong();
@@ -67,12 +65,7 @@ public abstract class AbstractResinBlock extends Block {
         @NotNull BlockPos pos,
         @NotNull RandomSource random
     ) {
-        var onFire = Direction.stream()
-            .anyMatch(
-                dir -> level.getBlockState(pos.relative(dir)).is(Blocks.FIRE)
-                    || level.getBlockState(pos.relative(dir)).is(Blocks.SOUL_FIRE)
-            );
-        if (!onFire)
+        if (!isNextToFire(level, pos))
             return;
 
         level.getEntitiesOfClass(
@@ -83,6 +76,10 @@ public abstract class AbstractResinBlock extends Block {
             e.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
             e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
         });
+    }
+
+    private static boolean isNextToFire(Level level, BlockPos pos) {
+        return Direction.stream().anyMatch(dir -> level.getBlockState(pos.relative(dir)).is(ModTags.FIRE_BLOCKS));
     }
 
     private static void spawnToxicCloud(ServerLevel level, BlockPos pos) {

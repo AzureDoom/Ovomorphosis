@@ -1,0 +1,8 @@
+{
+  "entity": "nerospace:alien_villager",
+  "size": [8, 8, 8],
+  "position": [-4, 22, -4],
+  "pivot": [0, 22, 0],
+  "vertical_offset": "0",
+  "face_offset": "size_z / 2"
+}

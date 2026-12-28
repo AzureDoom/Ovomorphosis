@@ -9,7 +9,6 @@ import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +19,7 @@ import java.util.Set;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.services.XenoServices;
+import mod.azure.ovomorphosis.util.ModTags;
 
 /**
  * The xenomorph seeks out and destroys nearby light-emitting blocks, helping it keep the environment dark for hive
@@ -253,9 +253,7 @@ public class DestroyLightSourceAction<E extends AbstractAlienEntity, G> implemen
      * Un-hardened xenomorphs flee fire via FleeFireAction instead of approaching it.
      */
     private static boolean isFireBlock(BlockState state) {
-        return state.is(BlockTags.FIRE)
-            || state.is(Blocks.FIRE)
-            || state.is(Blocks.SOUL_FIRE)
+        return state.is(ModTags.FIRE_BLOCKS)
             || state.is(Blocks.CAMPFIRE)
             || state.is(Blocks.SOUL_CAMPFIRE);
     }

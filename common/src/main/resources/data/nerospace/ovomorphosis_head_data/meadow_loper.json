@@ -1,0 +1,14 @@
+{
+  "entity": "nerospace:meadow_loper",
+  "size": [6, 6, 6],
+  "position": [-3, 12, -13],
+  "pivot": [0, 15, -7],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 3,
+    "anchor": 3.75,
+    "follow_pitch": false
+  }
+}

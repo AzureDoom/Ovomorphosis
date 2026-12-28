@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "nerospace:alien_villager",
+      "required": false
+    },
+    {
+      "id": "nerospace:xertz_stalker",
+      "required": false
+    },
+    {
+      "id": "nerospace:meadow_loper",
+      "required": false
+    },
+    {
+      "id": "nerospace:woolly_drift",
+      "required": false
+    },
+    {
+      "id": "nerospace:dust_strider",
+      "required": false
+    },
+    {
+      "id": "nerospace:cinder_stalker",
+      "required": false
+    },
+    {
+      "id": "nerospace:frost_strider",
+      "required": false
+    }
+  ]
+}

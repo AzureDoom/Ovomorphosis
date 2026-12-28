@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:fire",
+    "minecraft:soul_fire",
+    "#minecraft:fire",
+    {
+      "id": "#burnt:active_fire",
+      "required": false
+    },
+    {
+      "id": "#burnt:on_fire",
+      "required": false
+    },
+    {
+      "id": "#burnt:copper_fire",
+      "required": false
+    },
+    {
+      "id": "#burnt:soul_fire",
+      "required": false
+    }
+  ]
+}
