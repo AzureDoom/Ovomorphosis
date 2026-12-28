@@ -99,6 +99,7 @@ if (keyPropsFile.exists()) {
                 slug = "azurelib"
             }
             optional("cruor")
+            optional("xenomorph-types")
             optionalMods.each { optional(it) }
             javaVersions.add(JavaVersion.VERSION_17)
             client = true

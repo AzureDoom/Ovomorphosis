@@ -271,7 +271,9 @@ public final class EggmorphTracker {
             var webStillExists = sameDimension
                 && level.getBlockEntity(pending.pos()) instanceof ResinWebBlockEntity;
 
-            if (!webStillExists || phase == Phase.DONE || !living.isAlive() || XenomorphTypesCompat.blocksHost(living)) {
+            if (
+                !webStillExists || phase == Phase.DONE || !living.isAlive() || XenomorphTypesCompat.blocksHost(living)
+            ) {
                 living.setNoGravity(pending.hadNoGravity());
                 living.noPhysics = false;
                 continue;
@@ -296,7 +298,11 @@ public final class EggmorphTracker {
     public void onEntityInside(LivingEntity entity) {
         var holder = HELD.get(entity.getUUID());
 
-        if (holder != null && !holder.equals(blockPos) || !isInsideBlock(entity) || XenomorphTypesCompat.blocksHost(entity)) {
+        if (
+            holder != null && !holder.equals(blockPos) || !isInsideBlock(entity) || XenomorphTypesCompat.blocksHost(
+                entity
+            )
+        ) {
             return;
         }
 

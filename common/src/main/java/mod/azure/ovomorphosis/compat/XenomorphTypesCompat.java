@@ -24,12 +24,14 @@ public final class XenomorphTypesCompat {
     private XenomorphTypesCompat() {}
 
     public static void registerScanner() {
-        InfectionScanners.register((target, scanner, detailed) -> hasGestation(target)
-            ? new ScanReading(
-                Component.translatable("item.ovomorphosis.infection_scanner.tooltip.xenomorph_types_gestation"),
-                ScanReading.Severity.CRITICAL
-            )
-            : null);
+        InfectionScanners.register(
+            (target, scanner, detailed) -> hasGestation(target)
+                ? new ScanReading(
+                    Component.translatable("item.ovomorphosis.infection_scanner.tooltip.xenomorph_types_gestation"),
+                    ScanReading.Severity.CRITICAL
+                )
+                : null
+        );
     }
 
     public static boolean hasGestation(LivingEntity entity) {
