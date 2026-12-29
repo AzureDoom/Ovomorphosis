@@ -1,17 +1,31 @@
-v1.1.3
+v1.1.4
 
 **Changes**
-- Added optional compatibility with BLib and Cruor, allowing Xenomorphs and their lifecycle stages to bleed yellow-green acid blood through either mod's blood effects system.
-- Added optional Xenomorph Types compatibility, including acid resistance, infection and eggmorphing protections, motion tracker detection, gestation scanning, and compatible armor and block protections.
-- Facehuggers now climb over the edge of the ovomorph and crawl down its side when hatching
-- Acid now leaves a pixel splatter on floors and walls (set Acid Style to PARTICLES in the config for the old look)
+- Xenomorphs and runners can now open wooden doors (toggle with Xenomorphs and Runners Open Doors in the config, or edit the ovomorphosis:openable_doors block tag)
+- Lone xenomorphs and runners now stalk heavily armed targets and call for help, then rush once enough have gathered (configurable)
+- Aliens now only grab players and dangerous mobs at 50% health or lower (configurable)
+- Added the ovomorphosis:heavy_weapons item tag
+- Players grabbed by a xenomorph can now struggle free by mashing the movement keys
+- Resting aliens hide curled up against hive resin until disturbed
+- Xenomorphs can snatch weakened, lone targets into vents or from ceilings
+- Alien packs cut the lights before rushing
+- Aliens shadow groups and pick off stragglers
+- Hives learn to avoid places where aliens keep dying
+- Gunfire draws aliens from much further away, unless suppressed
+- Lone aliens sometimes reveal themselves slowly before attacking
+- Chestbursters leave shed husks behind as they grow
+- Added config options for all of the above
 
 **Fixes**
-- Prevented entity and block interactions from interfering with the Infection Scanner, allowing players to scan villagers and other interactable entities without triggering their normal right-click actions.
-- Fixed xenomorphs and runners endlessly jumping in and out of the same resin vents while moving around the hive
-- Fixed missing lang entry for acid blood.
-- Fixed chestbursting and eggmorphing failing to kill hosts with custom damage resistance, immunity, or deflection mechanics, improving compatibility with mods such as AVP: Predator Resurrection.
-- Fixed chestbursters and ovomorphs spawning while their hosts were still alive.
-- Fixed infections being prematurely cleared when fatal chestburst damage is unsuccessful.
-- Separated fatal chestburst damage from periodic infection damage to preserve existing infection progression and balance.
-- Fixed facehuggers still hatching from ovomorphs that had already been killed
+- Fixed aliens getting stuck walking into fences and walls instead of climbing over them
+- Fixed aliens getting trapped inside houses because they treated doors, even open ones, as solid blocks
+- Fixed aliens refusing to climb over fences
+- Fixed xenomorphs and runners getting stuck in low hallways with slabs, lanterns or other small blocks on the floor
+- Fixed aliens getting confused on beds, slab floors and closed trapdoors
+- Fixed aliens being unable to use ladder shafts and open trapdoors
+- Fixed facehuggers getting stuck under hoppers, azaleas and upside-down stairs
+- Fixed crawling aliens reloading at full height inside tunnels
+- Fixed runners floating after reloading while inside a vent
+- Fixed hives being built in the sky or over open water
+- Fixed aliens swimming in place and bunching up underwater
+- Fixed aliens chasing the sounds of fish
