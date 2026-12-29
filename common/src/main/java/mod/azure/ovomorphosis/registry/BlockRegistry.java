@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import mod.azure.ovomorphosis.blocks.*;
+import mod.azure.ovomorphosis.blocks.ShedHuskBlock;
 import mod.azure.ovomorphosis.services.XenoServices;
 
 public class BlockRegistry {
@@ -93,6 +94,23 @@ public class BlockRegistry {
     public static final Supplier<BlockItem> RESIN_CACHE_ITEM = ItemRegistry.registerItem(
         "resin_cache",
         properties -> new BlockItem(RESIN_CACHE.get(), properties),
+        Item.Properties::useBlockDescriptionPrefix
+    );
+
+    public static final Supplier<Block> SHED_HUSK = registerBlock(
+        "shed_husk",
+        ShedHuskBlock::new,
+        BlockBehaviour.Properties.of()
+            .sound(BlockSoundSets.MOSS)
+            .strength(0.1F)
+            .noCollision()
+            .noOcclusion()
+            .randomTicks()
+    );
+
+    public static final Supplier<BlockItem> SHED_HUSK_ITEM = ItemRegistry.registerItem(
+        "shed_husk",
+        properties -> new BlockItem(SHED_HUSK.get(), properties),
         Item.Properties::useBlockDescriptionPrefix
     );
 

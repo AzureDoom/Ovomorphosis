@@ -54,13 +54,17 @@ import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.goap.*;
 import mod.azure.ovomorphosis.ai.util.*;
+import mod.azure.ovomorphosis.ai.util.GunfireAlarm;
+import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.entities.CargoCarrier;
+import mod.azure.ovomorphosis.entities.struggle.Struggle;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public class XenomorphEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder, CargoCarrier {
 
@@ -82,6 +86,21 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         XenomorphEntity.class,
         EntityDataSerializers.BOOLEAN
     );
+
+    private static final EntityDataAccessor<Float> STRUGGLE_PROGRESS = SynchedEntityData.defineId(
+        XenomorphEntity.class,
+        EntityDataSerializers.FLOAT
+    );
+
+    private static final float NOT_STRUGGLING = -1.0F;
+
+    private static final int STAGGER_TICKS = 60;
+
+    private static final int ESCAPEE_SAFE_TICKS = 300;
+
+    private @Nullable Struggle struggle;
+
+    private int staggerTicks;
 
     private final XenomorphHostileTargetSelector<XenomorphEntity> targetSelector;
 
@@ -162,7 +181,19 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             return false;
         }
 
-        if (!isSignificantEvent(eventHolder)) {
+        var resinBroken = eventHolder.is(GameEvent.BLOCK_DESTROY.key()) && context.sourceEntity() != null
+            && context.affectedState() != null && context.affectedState().is(ModTags.RESIN);
+        var shot = eventHolder.is(GameEvent.PROJECTILE_SHOOT.key());
+
+        if (!resinBroken && !isSignificantEvent(eventHolder)) {
+            return false;
+        }
+
+        if (this.isHiding() && !resinBroken && !shot && !eventHolder.is(GameEvent.EXPLODE.key())) {
+            return false;
+        }
+
+        if (shot && GunfireAlarm.isMuffled(context.sourceEntity(), this)) {
             return false;
         }
 
@@ -237,7 +268,12 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
                     ensureHiveAssignment(serverLevel);
                 }
             }
-            if (!this.isNoAi()) {
+            tickStruggle();
+
+            if (staggerTicks > 0) {
+                staggerTicks--;
+                tickSurfaceNavigation();
+            } else if (!this.isNoAi()) {
                 tickGoalPlanner();
                 brainRuntime.tick();
                 tickSurfaceNavigation();
@@ -271,6 +307,51 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             0.5F,
             1.0F
         );
+    }
+
+    private void tickStruggle() {
+        if (!CommonMod.getConfig().playersCanStruggle || !(this.getFirstPassenger() instanceof Player player)) {
+            struggle = null;
+            entityData.set(STRUGGLE_PROGRESS, NOT_STRUGGLING);
+            return;
+        }
+
+        if (struggle == null || struggle.getVictim() != player) {
+            struggle = new Struggle(this, player);
+        }
+
+        if (struggle.tick()) {
+            struggle = null;
+            entityData.set(STRUGGLE_PROGRESS, NOT_STRUGGLING);
+            loseGrip(player);
+            return;
+        }
+
+        entityData.set(STRUGGLE_PROGRESS, struggle.getProgress());
+    }
+
+    private void loseGrip(Player player) {
+        rememberEscape(player, ESCAPEE_SAFE_TICKS);
+        staggerTicks = STAGGER_TICKS;
+        player.stopRiding();
+        player.teleportTo(this.getX(), this.getY(), this.getZ());
+        player.setNoGravity(false);
+        player.removeEffect(MobEffects.SLOWNESS);
+        player.removeEffect(MobEffects.WEAKNESS);
+        this.setIsExecuting(false);
+        animationDispatcher.serverStopAttack();
+        this.playSound(SoundRegistry.XENOMORPH_HURT.get(), 1.0F, 0.8F);
+    }
+
+    @Override
+    protected void onHurtBy(@Nullable Entity attacker, float amount) {
+        if (struggle != null) {
+            struggle.onMobHurt(attacker, amount);
+        }
+    }
+
+    public float getStruggleProgress() {
+        return entityData.get(STRUGGLE_PROGRESS);
     }
 
     private void tickGoalPlanner() {
@@ -312,7 +393,10 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     }
 
     @Override
-    protected SoundEvent getAmbientSound() {
+    protected @Nullable SoundEvent getAmbientSound() {
+        if (this.isHiding()) {
+            return null;
+        }
         return SoundRegistry.XENOMORPH_IDLE.get();
     }
 
@@ -366,6 +450,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         super.defineSynchedData(builder);
         builder.define(GROWTH, 0.0F);
         builder.define(IS_EXECUTION, false);
+        builder.define(STRUGGLE_PROGRESS, NOT_STRUGGLING);
     }
 
     @Override
@@ -459,6 +544,16 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     @Override
     public double getMaxCrawlSpeed() {
         return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public void hearNoise(Vec3 source) {
+        targetSelector.hearSound(source);
+    }
+
+    @Override
+    protected @Nullable HiveMemory getHive() {
+        return brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
     }
 
     @Override
@@ -653,6 +748,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             case CRAWL_HOLD -> animationDispatcher.clientCrawlHold();
             case CARRYING -> animationDispatcher.serverCarry();
             case SWIMMING -> animationDispatcher.clientSwim();
+            case HIDING -> animationDispatcher.clientHide();
         }
     }
 
@@ -670,6 +766,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         if (this.isInWater()) {
             playAnimation(ClientAnimState.SWIMMING);
+            return;
+        }
+
+        if (this.isHiding()) {
+            playAnimation(ClientAnimState.HIDING);
             return;
         }
 

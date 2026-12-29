@@ -136,7 +136,7 @@ public final class StalkTargetAction<E extends AbstractAlienEntity, G> implement
         }
 
         var arc = Math.min(MAX_ARC, Math.abs(turn)) * turnSide;
-        var distance = Mth.clamp(Math.sqrt(offsetX * offsetX + offsetZ * offsetZ), MIN_DISTANCE, MAX_DISTANCE);
+        var distance = Math.clamp(Math.sqrt(offsetX * offsetX + offsetZ * offsetZ), MIN_DISTANCE, MAX_DISTANCE);
 
         for (var scale : ARC_SCALES) {
             for (var stretch : DISTANCE_OFFSETS) {

@@ -10,6 +10,8 @@ import net.minecraft.tags.FluidTags;
 import java.util.List;
 
 import mod.azure.ovomorphosis.ai.actions.*;
+import mod.azure.ovomorphosis.ai.actions.CutLightsAction;
+import mod.azure.ovomorphosis.ai.actions.RevealAction;
 import mod.azure.ovomorphosis.ai.actions.runner.SleepAction;
 import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
@@ -44,6 +46,12 @@ public class RunnerTree {
         var swim = new SwimAction<RunnerEntity, AiGoalType>(95);
         var tactics = new PackTactics();
         var stalk = new StalkTargetAction<RunnerEntity, AiGoalType>(24, 0.3D, tactics);
+        var cutLights = new CutLightsAction<RunnerEntity, AiGoalType>(27, 0.36D, tactics);
+        var reveal = new RevealAction<RunnerEntity, AiGoalType>(
+            26,
+            x -> x.animationDispatcher.serverAlert(),
+            x -> x.animationDispatcher.serverStopAttack()
+        );
 
         var lunge = new LungeAction<RunnerEntity, AiGoalType>(
             105,
@@ -195,10 +203,18 @@ public class RunnerTree {
                 var combatCoolsFree = cooldowns.ready("swipe_combo") && cooldowns.ready("tail_attack");
                 var defending = goalType == AiGoalType.DEFEND_HIVE;
 
-                if (
-                    !runner.isEyeInFluid(FluidTags.WATER)
-                        && tactics.isHoldingBack(runner, currentTarget, defending)
-                ) {
+                if (reveal.shouldReveal(runner, currentTarget, defending)) {
+                    return BehaviorResult.run(reveal, 26);
+                }
+
+                var holdingBack = !runner.isEyeInFluid(FluidTags.WATER)
+                    && tactics.isHoldingBack(runner, currentTarget, defending);
+
+                if (!defending && tactics.isCuttingLights()) {
+                    return BehaviorResult.run(cutLights, 27);
+                }
+
+                if (holdingBack) {
                     return BehaviorResult.run(stalk, 24);
                 }
 

@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
@@ -55,6 +56,8 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
      * target the mob hasn't perceived in any way for a long stretch.
      */
     private static final int LOST_SENSE_GRACE_TICKS = 300;
+
+    private static final double COMMITTED_RANGE = 8.0D;
 
     private final double range;
 
@@ -112,7 +115,8 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
         ) {
             if (canSense(mob, current)) {
                 lastSensedGameTick = currentTick;
-                return current;
+                lastTrackedTarget = pickStraggler(mob, blackboard, current);
+                return lastTrackedTarget;
             }
 
             var withinGraceWindow = lastSensedGameTick != Integer.MIN_VALUE
@@ -189,7 +193,27 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
             return false;
         }
         var distSq = mob.distanceToSqr(candidate);
-        return distSq <= range * range;
+        var reach = mob.isHiding() ? wakeRange(candidate) : range;
+        return distSq <= reach * reach;
+    }
+
+    private static double wakeRange(LivingEntity candidate) {
+        var wakeRange = CommonMod.getConfig().hidingWakeRange;
+        return candidate.isCrouching() ? wakeRange * 0.5D : wakeRange;
+    }
+
+    private LivingEntity pickStraggler(E mob, Blackboard blackboard, LivingEntity current) {
+        if (
+            !CommonMod.getConfig().aliensPickOffStragglers || mob.hurtTime > 0
+                || mob.distanceToSqr(current) <= COMMITTED_RANGE * COMMITTED_RANGE
+        ) {
+            return current;
+        }
+
+        var straggler = HuntingGroup.pickStraggler(current);
+
+        return straggler != current && isValidCandidate(mob, straggler) && !isReserved(mob, blackboard, straggler)
+            && mob.hasLineOfSight(straggler) ? straggler : current;
     }
 
     public void onTargetKilled() {

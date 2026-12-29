@@ -201,7 +201,7 @@ public final class SurfaceLimbModifier<T extends AbstractAlienEntity> implements
     }
 
     private boolean isSupported(T entity) {
-        if (entity.isPassenger() || entity.isInWater()) {
+        if (entity.isPassenger() || entity.isInWater() || entity.isHiding()) {
             return false;
         }
 

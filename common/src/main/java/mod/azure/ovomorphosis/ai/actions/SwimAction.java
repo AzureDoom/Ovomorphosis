@@ -288,7 +288,7 @@ public final class SwimAction<E extends Mob, G> implements Action<E, G> {
 
         var scale = distance < 0.05D ? 0.0D : Math.min(SWIM_SPEED, distance) / distance;
         var floating = landing.surface() - mob.getBbHeight() * 0.4D;
-        var rise = Mth.clamp((floating - mob.getY()) * 0.2D, -SINK_SPEED, RISE_SPEED);
+        var rise = Math.clamp((floating - mob.getY()) * 0.2D, -SINK_SPEED, RISE_SPEED);
         move(mob, new Vec3(offset.x * scale, rise, offset.z * scale).add(spread(mob)));
         return false;
     }

@@ -30,6 +30,43 @@ public final class WeaponThreat {
             && target.getAttributeValue(Attributes.ATTACK_DAMAGE) >= CommonMod.getConfig().heavyWeaponDamage;
     }
 
+    public static boolean isGun(ItemStack stack) {
+        return !stack.isEmpty() && !(stack.getItem() instanceof CrossbowItem)
+            && (stack.is(ModTags.LOUD_WEAPONS) || stack.is(ModTags.SUPPRESSED_WEAPONS) || readAmmo(stack) != UNKNOWN);
+    }
+
+    public static boolean isSuppressed(ItemStack stack) {
+        if (stack.is(ModTags.SUPPRESSED_WEAPONS)) {
+            return true;
+        }
+
+        for (var component : stack.getComponents()) {
+            if (component.value() instanceof CustomData data) {
+                if (mentionsSuppressor(data.copyTag())) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            var id = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type());
+
+            if (id == null || id.getNamespace().equals("minecraft")) {
+                continue;
+            }
+
+            if (
+                component.value() instanceof Boolean enabled
+                    ? enabled && isSuppressorName(id.getPath())
+                    : isSuppressorName(String.valueOf(component.value()))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static boolean isLoadedWeapon(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
@@ -77,6 +114,27 @@ public final class WeaponThreat {
         }
 
         return loaded;
+    }
+
+    private static boolean mentionsSuppressor(CompoundTag tag) {
+        for (var key : tag.keySet()) {
+            var value = tag.get(key);
+
+            if (value instanceof NumericTag count) {
+                if (isSuppressorName(key) && count.intValue() > 0) {
+                    return true;
+                }
+            } else if (value != null && isSuppressorName(value.toString())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSuppressorName(String name) {
+        var lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("silenc") || lower.contains("suppress");
     }
 
     private static boolean isAmmoName(String name) {

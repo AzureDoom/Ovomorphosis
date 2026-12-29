@@ -9,12 +9,14 @@ import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
+import mod.azure.ovomorphosis.client.StruggleHud;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
 import mod.azure.ovomorphosis.client.facehugger.FacehuggerRenderer;
 import mod.azure.ovomorphosis.client.ovomorph.OvomorphRenderer;
@@ -35,6 +37,11 @@ public class NeoForgeClientMod {
             registerRenderer(registry::register, EntityRegistry.RUNNER.get(), RunnerRenderer::new);
             registerRenderer(registry::register, EntityRegistry.ACID.get(), AcidEntityRender::new);
         });
+    }
+
+    @SubscribeEvent
+    public static void registerHud(final RegisterHudLayersEvent event) {
+        event.registerAboveAll(CommonMod.modResource("struggle"), StruggleHud::render);
     }
 
     private static <T extends Entity> void registerRenderer(
