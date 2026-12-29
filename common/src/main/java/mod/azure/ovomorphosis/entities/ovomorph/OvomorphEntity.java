@@ -47,6 +47,22 @@ public class OvomorphEntity extends AbstractAlienEntity {
         EntityDataSerializers.INT
     );
 
+    private static final EntityDataAccessor<Integer> CLIMB_SIDE = SynchedEntityData.defineId(
+        OvomorphEntity.class,
+        EntityDataSerializers.INT
+    );
+
+    private static final EntityDataAccessor<Boolean> FACEHUGGER_EMERGED = SynchedEntityData.defineId(
+        OvomorphEntity.class,
+        EntityDataSerializers.BOOLEAN
+    );
+
+    private static final int NO_CLIMB_SIDE = -1;
+
+    private static final Direction FRONT = Direction.WEST;
+
+    private static final double HOST_SEARCH_RANGE = 8.0D;
+
     private static final double FALL_ACCELERATION = 0.08D;
 
     private static final double MAX_FALL_SPEED = 2.0D;
@@ -70,7 +86,89 @@ public class OvomorphEntity extends AbstractAlienEntity {
     }
 
     public void setEggState(int value) {
+        if (
+            value == EggStates.HATCHING.ordinal() && getEggState() != value && hasFacehugger()
+                && !this.level().isClientSide()
+        ) {
+            entityData.set(CLIMB_SIDE, findClimbSide());
+        }
+
         entityData.set(EGG_STATE, value);
+    }
+
+    public int getClimbSide() {
+        return entityData.get(CLIMB_SIDE);
+    }
+
+    public @Nullable Direction getClimbDirection() {
+        return getClimbSide() == NO_CLIMB_SIDE ? null : sideDirection(getClimbSide());
+    }
+
+    private static Direction sideDirection(int side) {
+        var direction = FRONT;
+
+        for (var i = 0; i < side; i++) {
+            direction = direction.getClockWise();
+        }
+
+        return direction;
+    }
+
+    private int findClimbSide() {
+        if (getOpenSpaceAbove() < 1) {
+            return NO_CLIMB_SIDE;
+        }
+
+        var host = nearestHost();
+        var best = NO_CLIMB_SIDE;
+        var bestScore = Double.NEGATIVE_INFINITY;
+
+        for (var side = 0; side < 4; side++) {
+            var direction = sideDirection(side);
+
+            if (!isClimbable(direction)) {
+                continue;
+            }
+
+            var score = host == null
+                ? this.getRandom().nextDouble()
+                : (host.getX() - this.getX()) * direction.getStepX()
+                    + (host.getZ() - this.getZ()) * direction.getStepZ();
+
+            if (score > bestScore) {
+                bestScore = score;
+                best = side;
+            }
+        }
+
+        return best;
+    }
+
+    private @Nullable LivingEntity nearestHost() {
+        LivingEntity nearest = null;
+
+        for (
+            var candidate : this.level()
+                .getEntitiesOfClass(
+                    LivingEntity.class,
+                    this.getBoundingBox().inflate(HOST_SEARCH_RANGE),
+                    entity -> TargetingUtils.faceHuggerTest(this, entity)
+                )
+        ) {
+            if (nearest == null || this.distanceToSqr(candidate) < this.distanceToSqr(nearest)) {
+                nearest = candidate;
+            }
+        }
+
+        return nearest;
+    }
+
+    public boolean isClimbable(Direction direction) {
+        var x = this.getX() + direction.getStepX();
+        var z = this.getZ() + direction.getStepZ();
+        var space = new AABB(x - 0.45D, this.getY() + 0.05D, z - 0.45D, x + 0.45D, this.getY() + 1.5D, z + 0.45D);
+        var ground = new AABB(x - 0.2D, this.getY() - 0.3D, z - 0.2D, x + 0.2D, this.getY() - 0.05D, z + 0.2D);
+        return this.level().noCollision(this, space) && !this.level().noCollision(this, ground);
     }
 
     public int getEggState() {
@@ -83,6 +181,16 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
     public void setHasFacehugger(boolean value) {
         entityData.set(HAS_FACEHUGGER, value);
+    }
+
+    public void setFacehuggerEmerged(boolean value) {
+        entityData.set(FACEHUGGER_EMERGED, value);
+    }
+
+    public boolean isFacehuggerVisible() {
+        return hasFacehugger()
+            && !entityData.get(FACEHUGGER_EMERGED)
+            && (getEggState() == EggStates.HATCHING.ordinal() || isDeadOrDying());
     }
 
     public boolean isReadyToHatch() {
@@ -100,6 +208,8 @@ public class OvomorphEntity extends AbstractAlienEntity {
         super.defineSynchedData(builder);
         builder.define(HAS_FACEHUGGER, true);
         builder.define(EGG_STATE, 0);
+        builder.define(CLIMB_SIDE, NO_CLIMB_SIDE);
+        builder.define(FACEHUGGER_EMERGED, false);
     }
 
     @Override
@@ -107,13 +217,15 @@ public class OvomorphEntity extends AbstractAlienEntity {
         super.addAdditionalSaveData(nbt);
         nbt.putBoolean("hasFacehugger", hasFacehugger());
         nbt.putInt("eggState", getEggState());
+        nbt.putInt("climbSide", getClimbSide());
     }
 
     @Override
     public void readAdditionalSaveData(@NotNull CompoundTag nbt) {
         super.readAdditionalSaveData(nbt);
         setHasFacehugger(nbt.getBoolean("hasFacehugger"));
-        setEggState(nbt.getInt("eggState"));
+        entityData.set(CLIMB_SIDE, nbt.contains("climbSide") ? nbt.getInt("climbSide") : NO_CLIMB_SIDE);
+        entityData.set(EGG_STATE, nbt.getInt("eggState"));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -155,6 +267,7 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
         if (
             !level().isClientSide &&
+                hasFacehugger() &&
                 entity instanceof LivingEntity living &&
                 TargetingUtils.faceHuggerTest(this, living)
         ) {
@@ -310,8 +423,8 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
         switch (next) {
             case IDLE -> animationDispatcher.clientIdle();
-            case HATCHING -> animationDispatcher.clientHatching();
-            case HATCHED -> animationDispatcher.clientHatched();
+            case HATCHING -> animationDispatcher.clientHatching(getClimbSide());
+            case HATCHED -> animationDispatcher.clientHatched(getClimbSide() != NO_CLIMB_SIDE);
         }
     }
 

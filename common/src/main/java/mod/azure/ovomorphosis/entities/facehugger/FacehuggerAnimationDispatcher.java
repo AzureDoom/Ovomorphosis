@@ -54,6 +54,17 @@ public class FacehuggerAnimationDispatcher {
         )
         .build();
 
+    private final AzCommand emergeCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "emerge",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.HOLD_ON_LAST_FRAME)
+                    .withTransitionLength(0.0F)
+            )
+        )
+        .build();
+
     private final AzCommand stopWindUpCommand = AzCommand.controllerBuilder()
         .cancel(CommonStrings.BASE_CONTROLLER)
         .build();
@@ -86,6 +97,10 @@ public class FacehuggerAnimationDispatcher {
 
     public void clientIdle() {
         idleCommand.sendForEntity(facehugger);
+    }
+
+    public void clientEmerge() {
+        emergeCommand.sendForEntity(facehugger);
     }
 
     public void clientDeath() {

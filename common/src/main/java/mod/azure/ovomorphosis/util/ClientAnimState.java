@@ -14,5 +14,6 @@ public enum ClientAnimState {
     SWIMMING,
     IN_AIR,
     HATCHING,
-    HATCHED
+    HATCHED,
+    EMERGING
 }
