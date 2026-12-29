@@ -2,6 +2,7 @@ package mod.azure.ovomorphosis.ai.hive;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +31,13 @@ public final class HivePlanner {
 
     private static final double RELOCATE_RANGE_SQR = 32.0D * 32.0D;
 
-    private static final int SETTLE_DEPTH = 24;
+    private static final int SETTLE_DEPTH = 32;
+
+    private static final int SITE_SEARCH_RADIUS = 24;
+
+    private static final int SITE_SEARCH_STEP = 4;
+
+    private static final int SITE_DIRECTIONS = 8;
 
     private static final int TUNNEL_ATTEMPTS = 14;
 
@@ -68,11 +75,12 @@ public final class HivePlanner {
     ) {
         var center = hive.getDomeCenter().orElse(worker);
 
-        if (hive.hasEverHadStructure()) {
+        if (hive.hasEverHadStructure() && HiveTerrain.isGrounded(level, center, HiveSection.Kind.CHAMBER)) {
             return List.of(new HiveSection(HiveSection.Kind.CHAMBER, List.of(center)));
         }
 
-        var origin = center.distSqr(worker) > RELOCATE_RANGE_SQR ? worker : center;
+        var stranded = !HiveTerrain.isSupported(level, settleOnFloor(level, center));
+        var origin = stranded || center.distSqr(worker) > RELOCATE_RANGE_SQR ? worker : center;
 
         var missing = missingDepth(level, origin);
 
@@ -85,9 +93,49 @@ public final class HivePlanner {
             }
         }
 
-        var site = settleOnFloor(level, HiveMemory.resolveOpenCenter(level, origin));
+        var site = findSite(level, origin);
+
+        if (site == null && !origin.equals(worker)) {
+            site = findSite(level, worker);
+        }
+
+        if (site == null) {
+            return List.of();
+        }
+
         hive.moveDomeCenter(site);
         return List.of(new HiveSection(HiveSection.Kind.CHAMBER, List.of(site)));
+    }
+
+    private static @Nullable BlockPos findSite(ServerLevel level, BlockPos origin) {
+        var here = settleOnFloor(level, HiveMemory.resolveOpenCenter(level, origin));
+
+        if (HiveTerrain.isGrounded(level, here, HiveSection.Kind.CHAMBER)) {
+            return here;
+        }
+
+        for (var radius = SITE_SEARCH_STEP; radius <= SITE_SEARCH_RADIUS; radius += SITE_SEARCH_STEP) {
+            for (var direction = 0; direction < SITE_DIRECTIONS; direction++) {
+                var angle = direction * Math.PI * 2.0D / SITE_DIRECTIONS;
+                var column = origin.offset(
+                    (int) Math.round(Math.cos(angle) * radius),
+                    2,
+                    (int) Math.round(Math.sin(angle) * radius)
+                );
+
+                if (!level.isLoaded(column) || !HiveTerrain.isOpen(level, column)) {
+                    continue;
+                }
+
+                var site = settleOnFloor(level, column);
+
+                if (HiveTerrain.isGrounded(level, site, HiveSection.Kind.CHAMBER)) {
+                    return site;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static int missingDepth(ServerLevel level, BlockPos origin) {
@@ -210,7 +258,10 @@ public final class HivePlanner {
         for (var depth = 0; depth < SETTLE_DEPTH; depth++) {
             var below = settled.below();
 
-            if (!level.isLoaded(below) || !HiveTerrain.isOpen(level, below)) {
+            if (
+                !level.isLoaded(below)
+                    || !HiveTerrain.isOpen(level, below) && !level.getBlockState(below).is(BlockTags.LEAVES)
+            ) {
                 return settled;
             }
 

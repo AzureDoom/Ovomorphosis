@@ -31,10 +31,6 @@ public final class SurfaceFollower {
 
     private static final double LANDING_HEIGHT = 0.65D;
 
-    private static final double RAISED_HEIGHT = 0.5D;
-
-    private static final double FLUSH_HEIGHT = 0.1D;
-
     private static final int STUCK_TICKS = 12;
 
     private static final int MAX_AIR_TICKS = 60;
@@ -54,6 +50,8 @@ public final class SurfaceFollower {
     private final SurfaceGrid grid;
 
     private final int bodyHeight;
+
+    private final double standingHeight;
 
     private final double cubeHalf;
 
@@ -89,6 +87,8 @@ public final class SurfaceFollower {
 
     private boolean alignX;
 
+    private boolean alignY;
+
     private boolean alignZ;
 
     private int face = SurfaceFace.DOWN;
@@ -101,9 +101,10 @@ public final class SurfaceFollower {
 
     private double velocityZ;
 
-    public SurfaceFollower(SurfaceGrid grid, int bodyHeight, double cubeHalf, double walkHalf) {
+    public SurfaceFollower(SurfaceGrid grid, int bodyHeight, double standingHeight, double cubeHalf, double walkHalf) {
         this.grid = grid;
         this.bodyHeight = bodyHeight;
+        this.standingHeight = standingHeight;
         this.cubeHalf = cubeHalf;
         this.walkHalf = walkHalf;
     }
@@ -374,6 +375,7 @@ public final class SurfaceFollower {
 
     private boolean steerFall(SurfaceNode node, double x, double y, double z, boolean onGround, double speed) {
         alignX = false;
+        alignY = false;
         alignZ = false;
         targetX = node.centerX();
         targetY = node.y() + cubeHalf;
@@ -463,6 +465,7 @@ public final class SurfaceFollower {
         face = SurfaceFace.DOWN;
         motion = Motion.SWIM;
         alignX = false;
+        alignY = false;
         alignZ = false;
         targetX = node.centerX();
         targetY = node.centerY();
@@ -488,14 +491,15 @@ public final class SurfaceFollower {
         targetZ = z + 0.5D + SurfaceFace.stepZ(towards) * reach;
         liftOntoRaisedFloor(x, y, z);
 
+        alignY = towards != SurfaceFace.DOWN && grid.floorHeight(x, y, z) > 0.0D;
         alignX = false;
         alignZ = false;
 
-        if (grid.isDoorway(x, y, z)) {
+        if (grid.isTight(x, y, z)) {
             var shiftX = grid.doorwayShiftX(x, y, z);
             var shiftZ = grid.doorwayShiftZ(x, y, z);
-            targetX += shiftX;
-            targetZ += shiftZ;
+            targetX = shiftX == 0.0D ? targetX : x + 0.5D + shiftX;
+            targetZ = shiftZ == 0.0D ? targetZ : z + 0.5D + shiftZ;
             alignX = shiftX != 0.0D;
             alignZ = shiftZ != 0.0D;
         }
@@ -503,8 +507,7 @@ public final class SurfaceFollower {
 
     private void liftOntoRaisedFloor(int x, int y, int z) {
         if (grid.cell(x, y, z) == SurfaceGrid.RAISED_FLOOR) {
-            var height = grid.isPassable(x, y + 1, z) ? RAISED_HEIGHT : FLUSH_HEIGHT;
-            targetY = Math.max(targetY, y + height + cubeHalf + SURFACE_GAP);
+            targetY = Math.max(targetY, y + grid.floorHeight(x, y, z) + cubeHalf + SURFACE_GAP);
         }
     }
 
@@ -530,6 +533,10 @@ public final class SurfaceFollower {
             velocityX = clamp(dx, speed);
         }
 
+        if (alignY) {
+            velocityY = clamp(dy, speed);
+        }
+
         if (alignZ) {
             velocityZ = clamp(dz, speed);
         }
@@ -546,6 +553,29 @@ public final class SurfaceFollower {
         return node.face() == SurfaceFace.DOWN && hasHeadroom(x, Math.min(y, node.centerY()), z);
     }
 
+    private boolean hasStandingRoom(int x, int y, int z) {
+        return hasStandingRoom(x, y, z, grid.floorHeight(x, y, z));
+    }
+
+    private boolean hasStandingRoom(int x, int y, int z, double height) {
+        var cells = height == 0.0D
+            ? bodyHeight
+            : Math.max(bodyHeight, (int) Math.ceil(standingHeight + height - 0.02D));
+        return grid.canStand(x, y, z, cells);
+    }
+
+    private double highestFloor(double x, int cellY, double z, double half) {
+        var highest = 0.0D;
+
+        for (var cellX = floor(x - half); cellX <= floor(x + half); cellX++) {
+            for (var cellZ = floor(z - half); cellZ <= floor(z + half); cellZ++) {
+                highest = Math.max(highest, grid.floorHeight(cellX, cellY, cellZ));
+            }
+        }
+
+        return highest;
+    }
+
     private boolean hasHeadroom(double x, double y, double z) {
         var dx = targetX - x;
         var dz = targetZ - z;
@@ -556,12 +586,13 @@ public final class SurfaceFollower {
         for (var i = 0; i <= steps; i++) {
             var sampleX = x + dx * i / steps;
             var sampleZ = z + dz * i / steps;
+            var height = highestFloor(sampleX, cellY, sampleZ, half);
 
             for (var cellX = floor(sampleX - half); cellX <= floor(sampleX + half); cellX++) {
                 for (var cellZ = floor(sampleZ - half); cellZ <= floor(sampleZ + half); cellZ++) {
                     if (
-                        grid.isDoorway(cellX, cellY, cellZ)
-                            || grid.isPassable(cellX, cellY, cellZ) && !grid.canStand(cellX, cellY, cellZ, bodyHeight)
+                        grid.isTight(cellX, cellY, cellZ)
+                            || grid.isPassable(cellX, cellY, cellZ) && !hasStandingRoom(cellX, cellY, cellZ, height)
                     ) {
                         return false;
                     }
@@ -602,7 +633,7 @@ public final class SurfaceFollower {
 
     private void skipAhead(double x, double y, double z) {
         var from = current();
-        var upright = grid.canStand(from.x(), from.y(), from.z(), bodyHeight);
+        var upright = hasStandingRoom(from.x(), from.y(), from.z());
         var limit = Math.min(path.size() - 1, index + MAX_SHORTCUT);
         var furthest = index;
 
@@ -634,7 +665,7 @@ public final class SurfaceFollower {
     }
 
     private boolean isDoorway(SurfaceNode node) {
-        return grid.isDoorway(node.x(), node.y(), node.z());
+        return grid.isTight(node.x(), node.y(), node.z());
     }
 
     public List<SurfaceNode> upcoming(int nodes) {
@@ -669,6 +700,9 @@ public final class SurfaceFollower {
         double half,
         boolean upright
     ) {
+        var onFloor = node.face() == SurfaceFace.DOWN;
+        var height = upright && onFloor ? highestFloor(x, node.y(), z, half) : 0.0D;
+
         for (var first = -1; first <= 1; first += 2) {
             for (var second = -1; second <= 1; second += 2) {
                 var cellX = node.x();
@@ -693,8 +727,9 @@ public final class SurfaceFollower {
                 if (
                     !grid.canAttach(cellX, cellY, cellZ, node.face())
                         || grid.cell(cellX, cellY, cellZ) == SurfaceGrid.FLUID
-                        || grid.isDoorway(cellX, cellY, cellZ)
-                        || upright && !grid.canStand(cellX, cellY, cellZ, bodyHeight)
+                        || grid.isTight(cellX, cellY, cellZ)
+                        || upright && !hasStandingRoom(cellX, cellY, cellZ, height)
+                        || !onFloor && y - cubeHalf < cellY + grid.floorHeight(cellX, cellY, cellZ)
                 ) {
                     return false;
                 }

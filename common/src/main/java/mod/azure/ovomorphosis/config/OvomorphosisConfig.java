@@ -77,6 +77,34 @@ public class OvomorphosisConfig {
     public boolean aliensOpenDoors = true;
 
     @Configurable
+    @Configurable.Synchronized
+    @Configurable.DecimalRange(min = 0.0D, max = 1.0D)
+    public float grabMaxHealthFraction = 0.5F;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean grabHealthAppliesToPassiveMobs = false;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensAvoidArmedTargets = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 1, max = 16)
+    public int aliensPackSize = 3;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 64)
+    public int aliensCallRange = 32;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.DecimalRange(min = 0.0D)
+    public double heavyWeaponDamage = 10.0D;
+
+    @Configurable
     public AcidStyle acidStyle = AcidStyle.SPLATTER;
 
     @Configurable
