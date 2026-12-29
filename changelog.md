@@ -1,10 +1,16 @@
-v1.1.2
+v1.1.3
 
-**Compatibility**
-- Added support for Burnt, ready for when it updates: resin burns away in its fires, and aliens recognize its fires and smoldering blocks and flee from them
-- Carry On and AVP marine support is ready for when those mods update
-- Added optional support for Nerospace: its villagers, stalkers and larger animals can be facehugged, hives can be dug on its planets, and aliens survive its hazard blocks
+**Changes**
+- Facehuggers now climb over the edge of the ovomorph and crawl down its side when hatching
+- Acid now leaves a pixel splatter on floors and walls (set Acid Style to PARTICLES in the config for the old look)
 
 **Fixes**
-- Ovomorphs no longer float in the air when there is nothing under them
-- Burning resin now gives off its toxic smoke cloud again
+- Prevented entity and block interactions from interfering with the Infection Scanner, allowing players to scan villagers and other interactable entities without triggering their normal right-click actions.
+- Fixed xenomorphs and runners endlessly jumping in and out of the same resin vents while moving around the hive
+- Fixed missing lang entry for acid blood.
+- Fixed chestbursting and eggmorphing failing to kill hosts with custom damage resistance, immunity, or deflection mechanics, improving compatibility with mods such as AVP: Predator Resurrection.
+- Fixed chestbursters and ovomorphs spawning while their hosts were still alive.
+- Fixed infections being prematurely cleared when fatal chestburst damage is unsuccessful.
+- Separated fatal chestburst damage from periodic infection damage to preserve existing infection progression and balance.
+- Fixed acid restarting its full duration when the world is reloaded
+- Fixed facehuggers still hatching from ovomorphs that had already been killed
