@@ -198,6 +198,10 @@ public final class SurfaceConformModifier<T extends LivingEntity> implements AzP
             return false;
         }
 
+        if (entity instanceof AbstractAlienEntity hider && hider.isHiding()) {
+            return false;
+        }
+
         var clinging = entity instanceof AbstractAlienEntity alien && alien.isClinging();
 
         if (!clinging && (onlyWhenClinging || !entity.onGround())) {

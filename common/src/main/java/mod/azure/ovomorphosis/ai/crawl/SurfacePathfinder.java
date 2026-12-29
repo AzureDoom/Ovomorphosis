@@ -1,10 +1,13 @@
 package mod.azure.ovomorphosis.ai.crawl;
 
+import net.minecraft.core.BlockPos;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 public final class SurfacePathfinder {
 
@@ -34,6 +37,8 @@ public final class SurfacePathfinder {
     private static final float FLUID_COST = 2.0F;
 
     private static final float AVOIDED_COST = 24.0F;
+
+    private static final float KILL_ZONE_COST = 8.0F;
 
     private static final int MIN_LEAP = 3;
 
@@ -82,6 +87,10 @@ public final class SurfacePathfinder {
     private final float heuristicScale;
 
     private long leapSeed;
+
+    private int[] killZones = new int[0];
+
+    private int killZoneRadius;
 
     private long[] tableKeys = new long[4096];
 
@@ -156,6 +165,34 @@ public final class SurfacePathfinder {
     public SurfacePathfinder withLeaps(long seed) {
         this.leapSeed = seed;
         return this;
+    }
+
+    public SurfacePathfinder avoiding(List<BlockPos> places, int radius) {
+        killZoneRadius = radius;
+        killZones = places.stream()
+            .filter(place -> !isNear(place, originX, originY, originZ, radius))
+            .filter(place -> !isNear(place, goalX, goalY, goalZ, radius))
+            .flatMapToInt(place -> IntStream.of(place.getX(), place.getY(), place.getZ()))
+            .toArray();
+        return this;
+    }
+
+    private static boolean isNear(BlockPos place, double x, double y, double z, int radius) {
+        return Math.abs(place.getX() - x) <= radius && Math.abs(place.getY() - y) <= radius
+            && Math.abs(place.getZ() - z) <= radius;
+    }
+
+    private boolean isKillZone(int x, int y, int z) {
+        for (var i = 0; i < killZones.length; i += 3) {
+            if (
+                Math.abs(killZones[i] - x) <= killZoneRadius && Math.abs(killZones[i + 1] - y) <= killZoneRadius
+                    && Math.abs(killZones[i + 2] - z) <= killZoneRadius
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static long key(int x, int y, int z, int face) {
@@ -530,6 +567,10 @@ public final class SurfacePathfinder {
 
             if (!avoided.isEmpty() && avoided.contains(key)) {
                 stepCost += AVOIDED_COST;
+            }
+
+            if (killZones.length > 0 && isKillZone(x, y, z)) {
+                stepCost += KILL_ZONE_COST;
             }
 
             total = travelled[from] + stepCost;

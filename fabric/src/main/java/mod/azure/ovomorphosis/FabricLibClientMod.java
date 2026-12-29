@@ -5,10 +5,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.renderer.RenderType;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
 import mod.azure.ovomorphosis.client.ScannerEmissiveModel;
+import mod.azure.ovomorphosis.client.StruggleHud;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
 import mod.azure.ovomorphosis.client.facehugger.FacehuggerRenderer;
 import mod.azure.ovomorphosis.client.ovomorph.OvomorphRenderer;
@@ -25,12 +27,14 @@ public class FabricLibClientMod implements ClientModInitializer {
     public void onInitializeClient() {
         BlockRenderLayerMap.INSTANCE.putBlock(BlockRegistry.RESIN_WEB.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(BlockRegistry.RESIN_WEB_CROSS.get(), RenderType.translucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(BlockRegistry.SHED_HUSK.get(), RenderType.translucent());
         EntityRendererRegistry.register(EntityRegistry.OVOMORPH.get(), OvomorphRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.FACEHUGGER.get(), FacehuggerRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.CHESTBURSTER.get(), ChestbusterRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.XENOMORPH.get(), XenomorphRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.RUNNER.get(), RunnerRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.ACID.get(), AcidEntityRender::new);
+        HudRenderCallback.EVENT.register((graphics, delta) -> StruggleHud.render(graphics));
         FabricAzureLibNetwork.registerPacket(
             EggmorphProgressPacket.TYPE,
             EggmorphProgressPacket.CODEC

@@ -7,8 +7,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 import mod.azure.ovomorphosis.client.AcidEntityRender;
+import mod.azure.ovomorphosis.client.StruggleHud;
 import mod.azure.ovomorphosis.client.chestbuster.ChestbusterRenderer;
 import mod.azure.ovomorphosis.client.facehugger.FacehuggerRenderer;
 import mod.azure.ovomorphosis.client.ovomorph.OvomorphRenderer;
@@ -24,7 +26,16 @@ public class NeoForgeClientMod {
     @SubscribeEvent
     public static void onClientSetup(final FMLClientSetupEvent event) {
         ItemBlockRenderTypes.setRenderLayer(BlockRegistry.RESIN_WEB.get(), RenderType.cutout());
+        ItemBlockRenderTypes.setRenderLayer(BlockRegistry.SHED_HUSK.get(), RenderType.translucent());
         ItemBlockRenderTypes.setRenderLayer(BlockRegistry.RESIN_WEB_CROSS.get(), RenderType.translucent());
+    }
+
+    @SubscribeEvent
+    public static void registerHud(final RegisterGuiLayersEvent event) {
+        event.registerAboveAll(
+            CommonMod.modResource("struggle"),
+            (graphics, delta) -> StruggleHud.render(graphics)
+        );
     }
 
     @SubscribeEvent

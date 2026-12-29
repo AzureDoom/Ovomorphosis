@@ -105,6 +105,59 @@ public class OvomorphosisConfig {
     public double heavyWeaponDamage = 10.0D;
 
     @Configurable
+    @Configurable.Synchronized
+    public boolean aliensHideInHive = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 1, max = 32)
+    public int hidingWakeRange = 6;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensSnatchVictims = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensCutLights = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensPickOffStragglers = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensLearnDefences = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 256)
+    public int gunfireRange = 96;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 256)
+    public int suppressedGunfireRange = 12;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.DecimalRange(min = 0.0D, max = 1.0D)
+    public float slowRevealChance = 0.35F;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean chestburstersShedSkin = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean playersCanStruggle = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.DecimalRange(min = 0.1D, max = 5.0D)
+    public double struggleDifficulty = 1.0D;
+
+    @Configurable
     public AcidStyle acidStyle = AcidStyle.SPLATTER;
 
     @Configurable

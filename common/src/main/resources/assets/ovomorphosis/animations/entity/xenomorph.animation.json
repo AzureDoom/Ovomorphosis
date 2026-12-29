@@ -1,6 +1,675 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
+		"hide": {
+			"loop": true,
+			"animation_length": 3.5,
+			"bones": {
+				"root": {
+					"rotation": {
+						"vector": [27.5, 0, 90]
+					},
+					"position": {
+						"vector": [-6, 2.5, 6]
+					}
+				},
+				"gTail1": {
+					"rotation": {
+						"vector": [-0.8805, 9.9616, -5.0767]
+					}
+				},
+				"gTail2": {
+					"rotation": {
+						"vector": [-22.5, 0, 0]
+					}
+				},
+				"gTail3": {
+					"rotation": {
+						"vector": [-45, 0, 0]
+					}
+				},
+				"gTail4": {
+					"rotation": {
+						"vector": [-22.5, 0, 0]
+					}
+				},
+				"gTail5": {
+					"rotation": {
+						"vector": [-45, 0, 0]
+					}
+				},
+				"gTail6": {
+					"rotation": {
+						"0.0": {
+							"vector": [-22.8117, 9.2318, -3.8602]
+						},
+						"1.5": {
+							"post": [-25.3117, 9.2318, -3.8602],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-25.3117, 9.2318, -3.8602],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-22.8117, 9.2318, -3.8602],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gTail7": {
+					"rotation": {
+						"0.0": {
+							"vector": [-22.5, 0, 0]
+						},
+						"1.5": {
+							"post": [-27.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-27.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-22.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gTail8": {
+					"rotation": {
+						"0.0": {
+							"vector": [-0.6543, 4.9571, -7.5283]
+						},
+						"1.5": {
+							"post": [-10.6543, 4.9571, -7.5283],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-10.6543, 4.9571, -7.5283],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-0.6543, 4.9571, -7.5283],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftShin": {
+					"rotation": {
+						"vector": [45.0, 0, 0]
+					}
+				},
+				"gLeftAnkle": {
+					"rotation": {
+						"0.0": {
+							"vector": [0.0, 0, 0]
+						},
+						"1.5": {
+							"post": [-5.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-5.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [0.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftFoot": {
+					"rotation": {
+						"0.0": {
+							"vector": [112.5, 0, 0]
+						},
+						"0.75": {
+							"post": [113.75, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"1.5": {
+							"post": [105.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [105.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [112.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftIndexToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gLeftIndexToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftPinkyToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gLeftPinkyToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftMiddleToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gLeftMiddleToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftRingToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gLeftRingToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftBackToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gLeftBackToeClaw": {
+					"rotation": {
+						"vector": [-45, 0, 0]
+					}
+				},
+				"gRightLeg": {
+					"rotation": {
+						"vector": [0.0, 0, -25]
+					}
+				},
+				"gRightShin": {
+					"rotation": {
+						"0.0": {
+							"vector": [45.0, 0, 0]
+						},
+						"1.5": {
+							"post": [42.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [42.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [45.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gRightAnkle": {
+					"rotation": {
+						"0.0": {
+							"vector": [-45.0, 0, 0]
+						},
+						"1.5": {
+							"post": [-52.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-52.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-45.0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gRightFoot": {
+					"rotation": {
+						"0.0": {
+							"vector": [112.5, 0, 0]
+						},
+						"0.75": {
+							"post": [122.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"1.5": {
+							"post": [122.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [122.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [112.5, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gRightIndexToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gRightIndexToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gRightPinkyToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gRightPinkyToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gRightMiddleToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gRightMiddleToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gRightRingToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gRightRingToeClaw": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gRightBackToe": {
+					"rotation": {
+						"vector": [22.5, 0, 0]
+					}
+				},
+				"gRightBackToeClaw": {
+					"rotation": {
+						"vector": [-45, 0, 0]
+					}
+				},
+				"gStomach": {
+					"rotation": {
+						"0.0": {
+							"vector": [67.5, 0, -67.5]
+						},
+						"1.5": {
+							"post": [65, 0, -67.5],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [65, 0, -67.5],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [67.5, 0, -67.5],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gChest": {
+					"rotation": {
+						"0.0": {
+							"vector": [22.5, -7.5, 0]
+						},
+						"1.5": {
+							"post": [27.5, -7.5, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [27.5, -7.5, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [22.5, -7.5, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gNeck": {
+					"rotation": {
+						"vector": [9.4497, -27.603, 42.2712]
+					}
+				},
+				"gHead": {
+					"rotation": {
+						"0.0": {
+							"vector": [-90.0, 0, -7.5]
+						},
+						"0.75": {
+							"post": [-93.75, 0, -7.5],
+							"lerp_mode": "catmullrom"
+						},
+						"1.5": {
+							"post": [-87.5, 0, -7.5],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-87.5, 0, -7.5],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-90.0, 0, -7.5],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.75": {
+							"post": [0, 0, -0.3],
+							"lerp_mode": "catmullrom"
+						},
+						"1.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gBottomJaw": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.75": {
+							"post": [5, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"1.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftShoulder": {
+					"rotation": {
+						"0.0": {
+							"vector": [-67.5, -22.5, 0]
+						},
+						"1.5": {
+							"post": [-70.0, -22.5, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-70.0, -22.5, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-67.5, -22.5, 0],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"1.5": {
+							"post": [0, 0, -0.2],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [0, 0, -0.2],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftBicep": {
+					"rotation": {
+						"0.0": {
+							"vector": [45, 0, 22.5]
+						},
+						"3.5": {
+							"post": [45, 0, 22.5],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftForearm": {
+					"rotation": {
+						"0.0": {
+							"vector": [-140, 0, 0]
+						},
+						"1.5": {
+							"post": [-138.19, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-138.19, 0, 0],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-140, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftHand": {
+					"rotation": {
+						"0.0": {
+							"vector": [-30.0338, -15.7888, 0.3674]
+						},
+						"1.5": {
+							"post": [-51.8394, -15.7888, 0.3674],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-51.8394, -15.7888, 0.3674],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-30.0338, -15.7888, 0.3674],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftThumbEnd": {
+					"rotation": {
+						"vector": [0, 0, -62.5]
+					}
+				},
+				"gLeftIndexFinger": {
+					"rotation": {
+						"vector": [0, 0, 7.5]
+					}
+				},
+				"gLeftIndexMiddle": {
+					"rotation": {
+						"vector": [40, 0, 0]
+					}
+				},
+				"gLeftIndexEnd": {
+					"rotation": {
+						"vector": [52.5, 0, 0]
+					}
+				},
+				"gLeftMiddleFinger": {
+					"rotation": {
+						"vector": [0, 0, 2.5]
+					}
+				},
+				"gLeftMiddleMiddle": {
+					"rotation": {
+						"0.0": {
+							"vector": [30, 0, 0]
+						},
+						"3.5": {
+							"post": [30, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gLeftMiddleEnd": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftRingFinger": {
+					"rotation": {
+						"vector": [2.5, 0, 0]
+					}
+				},
+				"gLeftRingMiddle": {
+					"rotation": {
+						"vector": [30, 0, 0]
+					}
+				},
+				"gLeftRingEnd": {
+					"rotation": {
+						"vector": [45, 0, 0]
+					}
+				},
+				"gLeftPinkyFinger": {
+					"rotation": {
+						"vector": [4.9905, 0.2178, -4.9952]
+					}
+				},
+				"gLeftPinkyMiddle": {
+					"rotation": {
+						"vector": [15, 0, 0]
+					}
+				},
+				"gLeftPinkyEnd": {
+					"rotation": {
+						"vector": [52.5, 0, 0]
+					}
+				},
+				"gRightShoulder": {
+					"rotation": {
+						"vector": [-67.5, 5, 42.5]
+					}
+				},
+				"gRightBicep": {
+					"rotation": {
+						"0.0": {
+							"vector": [-55, 0, -22.5]
+						},
+						"1.5": {
+							"post": [-57.5, 0, -22.5],
+							"lerp_mode": "catmullrom"
+						},
+						"2.0": {
+							"post": [-57.5, 0, -22.5],
+							"lerp_mode": "catmullrom"
+						},
+						"3.5": {
+							"post": [-55, 0, -22.5],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
+				"gRightForearm": {
+					"rotation": {
+						"vector": [-68.9529, -39.139, -16.1964]
+					}
+				},
+				"gRightHand": {
+					"rotation": {
+						"vector": [-4.5219, 20.0264, 1.0313]
+					}
+				},
+				"gRightThumbEnd": {
+					"rotation": {
+						"vector": [0, 0, 10]
+					}
+				},
+				"gRightIndexFinger": {
+					"rotation": {
+						"vector": [0, 0, -7.5]
+					}
+				},
+				"gRightIndexMiddle": {
+					"rotation": {
+						"vector": [5, 0, 0]
+					}
+				},
+				"gRightIndexEnd": {
+					"rotation": {
+						"vector": [7.5, 0, 0]
+					}
+				},
+				"gRightMiddleFinger": {
+					"rotation": {
+						"vector": [0, 0, -2.5]
+					}
+				},
+				"gRightMiddleMiddle": {
+					"rotation": {
+						"vector": [7.5, 0, 0]
+					}
+				},
+				"gRightMiddleEnd": {
+					"rotation": {
+						"vector": [5, 0, 0]
+					}
+				},
+				"gRightRingMiddle": {
+					"rotation": {
+						"vector": [5, 0, 0]
+					}
+				},
+				"gRightRingEnd": {
+					"rotation": {
+						"vector": [7.5, 0, 0]
+					}
+				},
+				"gRightPinkyFinger": {
+					"rotation": {
+						"vector": [2.4905, -0.2178, 4.9952]
+					}
+				},
+				"gRightPinkyMiddle": {
+					"rotation": {
+						"vector": [5, 0, 0]
+					}
+				},
+				"gRightPinkyEnd": {
+					"rotation": {
+						"vector": [5, 0, 0]
+					}
+				}
+			}
+		},
 		"Drone_Alert_v1": {
 			"loop": true,
 			"animation_length": 4,

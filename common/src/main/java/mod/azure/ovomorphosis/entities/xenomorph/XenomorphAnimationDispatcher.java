@@ -57,6 +57,25 @@ public class XenomorphAnimationDispatcher {
         )
         .build();
 
+    private final AzCommand hideCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "hide",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(20.0F)
+            )
+        )
+        .build();
+
+    private final AzCommand alertCommand = AzCommand.compose(
+        fadeInAttackCommand,
+        AzCommand.create(
+            CommonStrings.ATTACK_CONTROLLER,
+            "Drone_Alert_v1",
+            AzPlayBehaviors.LOOP
+        )
+    );
+
     private final AzCommand swimCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
         CommonStrings.SWIMMING_ANIMATION_NAME,
@@ -173,6 +192,14 @@ public class XenomorphAnimationDispatcher {
 
     public void clientSwim() {
         swimCommand.sendForEntity(xenomorph);
+    }
+
+    public void clientHide() {
+        hideCommand.sendForEntity(xenomorph);
+    }
+
+    public void serverAlert() {
+        alertCommand.sendForEntity(xenomorph);
     }
 
     public void serverAttack() {

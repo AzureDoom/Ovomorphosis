@@ -19,6 +19,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -33,6 +34,7 @@ import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.chestburster.EatFoodAction;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.blocks.ShedHuskBlock;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
@@ -113,7 +115,12 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
             tickGoalPlanner();
             brainRuntime.tick();
             if (this.isAlive()) {
+                var before = this.getGrowth();
                 grow(this, 1);
+
+                if (before < this.getMaxGrowth() * 0.5F && this.getGrowth() >= this.getMaxGrowth() * 0.5F) {
+                    ShedHuskBlock.shed(this.level(), this.blockPosition());
+                }
             }
         }
     }
@@ -181,6 +188,12 @@ public class ChestbursterEntity extends AbstractAlienEntity implements Growable,
     @Override
     public float getMaxGrowth() {
         return 1400;
+    }
+
+    @Override
+    public void growUp(Entity entity) {
+        ShedHuskBlock.shed(this.level(), this.blockPosition());
+        Growable.super.growUp(entity);
     }
 
     @Override
