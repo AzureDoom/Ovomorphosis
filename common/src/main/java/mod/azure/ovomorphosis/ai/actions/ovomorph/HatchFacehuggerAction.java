@@ -18,6 +18,10 @@ import mod.azure.ovomorphosis.registry.SoundRegistry;
 
 public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G> {
 
+    private static final double PERCH_HEIGHT = 1.0D;
+
+    private static final int CLIMB_TICKS = 64;
+
     private int ticks;
 
     private int hatchAt;
@@ -25,8 +29,8 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
     @Override
     public void start(OvomorphEntity egg, Blackboard blackboard, CooldownTracker cooldowns) {
         ticks = 0;
-        hatchAt = 40 + egg.getRandom().nextInt(60 - 40 + 1);
         egg.setEggState(EggStates.HATCHING.ordinal());
+        hatchAt = egg.getClimbDirection() != null ? CLIMB_TICKS : 40 + egg.getRandom().nextInt(60 - 40 + 1);
         egg.level()
             .playSound(egg, egg.blockPosition(), SoundRegistry.OVOMORPH_OPEN.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
     }
@@ -34,6 +38,10 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
     @Override
     public ActionOutcome<G> tick(OvomorphEntity egg, Blackboard blackboard, CooldownTracker cooldowns) {
         ticks++;
+
+        if (ticks == hatchAt - 1) {
+            egg.setFacehuggerEmerged(true);
+        }
 
         if (ticks >= hatchAt) {
             if (!egg.level().isClientSide()) {
@@ -44,8 +52,19 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
                 var level = egg.level();
                 var eggPos = egg.blockPosition();
 
-                if (openAbove >= 2) {
-                    facehugger.setPos(egg.position().x, egg.position().y + 1.2, egg.position().z);
+                var climb = egg.getClimbDirection();
+                matchFacing(facehugger, climb == null ? egg.getYRot() : climb.toYRot());
+
+                if (climb != null && egg.isClimbable(climb)) {
+                    facehugger.setPos(
+                        egg.position().x + climb.getStepX(),
+                        egg.position().y,
+                        egg.position().z + climb.getStepZ()
+                    );
+                    facehugger.setDeltaMovement(Vec3.ZERO);
+                    facehugger.beginEmerging();
+                } else if (openAbove >= 2) {
+                    facehugger.setPos(egg.position().x, egg.position().y + PERCH_HEIGHT, egg.position().z);
                     facehugger.setDeltaMovement(
                         Mth.nextFloat(facehugger.getRandom(), -0.5f, 0.5f),
                         0.7,
@@ -85,6 +104,15 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
         }
 
         return ActionOutcome.running();
+    }
+
+    private static void matchFacing(FacehuggerEntity facehugger, float yaw) {
+        facehugger.setYRot(yaw);
+        facehugger.yRotO = yaw;
+        facehugger.setYBodyRot(yaw);
+        facehugger.yBodyRotO = yaw;
+        facehugger.setYHeadRot(yaw);
+        facehugger.yHeadRotO = yaw;
     }
 
     @Override

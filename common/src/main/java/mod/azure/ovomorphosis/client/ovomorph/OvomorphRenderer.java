@@ -18,11 +18,17 @@ public class OvomorphRenderer extends AzEntityRenderer<OvomorphEntity> {
 
     private static final RenderType EGG_RENDER_TYPE = RenderTypes.entityTranslucent(TEXTURE);
 
+    private static final String FACEHUGGER_BONE = "gFacehugger";
+
     public OvomorphRenderer(EntityRendererProvider.Context context) {
         super(
             AzEntityRendererConfig.<OvomorphEntity>builder(MODEL, TEXTURE)
                 .setRenderEntry(contextPipeline -> {
-                    contextPipeline.animatable().updateAnimations();
+                    var ovomorph = contextPipeline.animatable();
+                    ovomorph.updateAnimations();
+                    contextPipeline.bakedModel()
+                        .getBone(FACEHUGGER_BONE)
+                        .ifPresent(bone -> bone.setHidden(!ovomorph.isFacehuggerVisible()));
 
                     return contextPipeline;
                 })

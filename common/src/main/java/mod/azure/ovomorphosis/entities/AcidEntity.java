@@ -11,13 +11,20 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
+import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.util.AcidSplatter;
 import mod.azure.ovomorphosis.util.MobUtils;
 
 public class AcidEntity extends Entity {
 
+    public static final double SPLATTER_RANGE = 3.5D;
+
     public int age = 0;
+
+    private @Nullable AcidSplatter splatter;
 
     public AcidEntity(EntityType<? extends Entity> entityType, Level level) {
         super(entityType, level);
@@ -29,9 +36,7 @@ public class AcidEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(ValueInput compoundTag) {
-        if (compoundTag.getString("aliveTicks").isPresent()) {
-            age = compoundTag.getInt("aliveTicks").orElse(0);
-        }
+        age = compoundTag.getInt("aliveTicks").orElse(0);
     }
 
     @Override
@@ -54,12 +59,35 @@ public class AcidEntity extends Entity {
         return 0.04;
     }
 
+    private void tickAppearance() {
+        var style = CommonMod.getConfig().acidStyle;
+
+        if (style.showsParticles()) {
+            MobUtils.applyParticles(random, this);
+        }
+
+        if (!style.showsSplatter()) {
+            splatter = null;
+            return;
+        }
+
+        if (splatter == null) {
+            splatter = new AcidSplatter(this);
+        }
+
+        splatter.tick();
+    }
+
+    public @Nullable AcidSplatter getSplatter() {
+        return splatter;
+    }
+
     @Override
     public void tick() {
         super.tick();
         age++;
         if (level().isClientSide()) {
-            MobUtils.applyParticles(random, this);
+            tickAppearance();
             return;
         } else if (level() instanceof ServerLevel serverLevel) {
             if (age == 1) {

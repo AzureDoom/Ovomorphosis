@@ -73,6 +73,9 @@ public class OvomorphosisConfig {
     public int hiveHostSearchRange = 48;
 
     @Configurable
+    public AcidStyle acidStyle = AcidStyle.SPLATTER;
+
+    @Configurable
     @Configurable.Synchronized
     public boolean enableAcidBlockBreaking = true;
 
