@@ -17,6 +17,11 @@ public final class DamageTypeRegistry {
         CommonMod.modResource("xenomorph_infection")
     );
 
+    public static final ResourceKey<DamageType> CHEST_BURST = ResourceKey.create(
+        Registries.DAMAGE_TYPE,
+        CommonMod.modResource("chest_burst")
+    );
+
     public static final ResourceKey<DamageType> EGGMORPH = ResourceKey.create(
         Registries.DAMAGE_TYPE,
         CommonMod.modResource("eggmorph")
