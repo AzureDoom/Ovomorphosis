@@ -57,6 +57,11 @@ public class OvomorphEntity extends AbstractAlienEntity {
         EntityDataSerializers.BOOLEAN
     );
 
+    private static final EntityDataAccessor<Boolean> FACEHUGGER_OUT = SynchedEntityData.defineId(
+        OvomorphEntity.class,
+        EntityDataSerializers.BOOLEAN
+    );
+
     private static final int NO_CLIMB_SIDE = -1;
 
     private static final Direction FRONT = Direction.WEST;
@@ -72,6 +77,8 @@ public class OvomorphEntity extends AbstractAlienEntity {
     private int deathTickCounter;
 
     private int animatedClimbSide = NO_CLIMB_SIDE;
+
+    private boolean curledUp;
 
     private final CortexRuntime<OvomorphEntity, AiGoalType> brainRuntime;
 
@@ -189,6 +196,14 @@ public class OvomorphEntity extends AbstractAlienEntity {
         entityData.set(FACEHUGGER_EMERGED, value);
     }
 
+    public void setFacehuggerOut(boolean value) {
+        entityData.set(FACEHUGGER_OUT, value);
+    }
+
+    private boolean isHatchingStopped() {
+        return isDeadOrDying() && !entityData.get(FACEHUGGER_OUT);
+    }
+
     public boolean isFacehuggerVisible() {
         return hasFacehugger()
             && !entityData.get(FACEHUGGER_EMERGED)
@@ -212,6 +227,7 @@ public class OvomorphEntity extends AbstractAlienEntity {
         builder.define(EGG_STATE, 0);
         builder.define(CLIMB_SIDE, NO_CLIMB_SIDE);
         builder.define(FACEHUGGER_EMERGED, false);
+        builder.define(FACEHUGGER_OUT, false);
     }
 
     @Override
@@ -350,7 +366,10 @@ public class OvomorphEntity extends AbstractAlienEntity {
                     .setBlockAndUpdate(this.blockPosition(), BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState());
                 this.remove(RemovalReason.DISCARDED);
             }
-            brainRuntime.tick();
+
+            if (!isHatchingStopped()) {
+                brainRuntime.tick();
+            }
         }
         if (tickCount == 1) {
             moveTo(Mth.floor(getX()) + 0.5, getY(), Mth.floor(getZ()) + 0.5, getYRot(), getXRot());
@@ -434,6 +453,14 @@ public class OvomorphEntity extends AbstractAlienEntity {
     }
 
     public void updateAnimations() {
+        if (currentClientAnim == ClientAnimState.HATCHING && this.isDeadOrDying() && hasFacehugger()) {
+            if (isHatchingStopped() && !curledUp) {
+                curledUp = true;
+                animationDispatcher.clientCurlUp();
+            }
+            return;
+        }
+
         if (this.isDeadOrDying() || this.getHealth() <= 0 || this.getEggState() == EggStates.HATCHED.ordinal()) {
             playAnimation(ClientAnimState.HATCHED);
             return;

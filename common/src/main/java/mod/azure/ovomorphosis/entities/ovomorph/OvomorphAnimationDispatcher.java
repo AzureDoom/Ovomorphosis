@@ -30,6 +30,10 @@ public class OvomorphAnimationDispatcher {
 
     private final AzCommand climbCommand = hold(CommonStrings.FACEHUGGER_CONTROLLER, "facehugger_climb", 0.0F);
 
+    private final AzCommand curlUpCommand = AzCommand.controllerBuilder()
+        .cancel(CommonStrings.FACEHUGGER_CONTROLLER)
+        .build();
+
     private final AzCommand perchCommand = AzCommand.controllerBuilder()
         .playSequence(
             CommonStrings.FACEHUGGER_CONTROLLER,
@@ -71,6 +75,10 @@ public class OvomorphAnimationDispatcher {
 
         hatchingCommand.sendForEntity(ovomorph);
         perchCommand.sendForEntity(ovomorph);
+    }
+
+    public void clientCurlUp() {
+        curlUpCommand.sendForEntity(ovomorph);
     }
 
     public void clientHatched(boolean climbed) {
