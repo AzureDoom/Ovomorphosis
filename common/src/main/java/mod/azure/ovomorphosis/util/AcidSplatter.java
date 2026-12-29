@@ -156,7 +156,7 @@ public final class AcidSplatter {
                         lift,
                         shade(depth * 0.22F + tone),
                         spread * 0.7F,
-                        Mth.clamp(0.15F + depth * 0.1F + durability * 0.55F, 0.05F, 1.0F)
+                        Math.clamp(0.15F + depth * 0.1F + durability * 0.55F, 0.05F, 1.0F)
                     )
                 );
             }
@@ -261,7 +261,7 @@ public final class AcidSplatter {
     }
 
     private static int shade(float tone) {
-        return Mth.clamp((int) (tone * 2.0F), 0, SHADES - 1);
+        return Math.clamp((int) (tone * 2.0F), 0, SHADES - 1);
     }
 
     private static double snap(double value) {
