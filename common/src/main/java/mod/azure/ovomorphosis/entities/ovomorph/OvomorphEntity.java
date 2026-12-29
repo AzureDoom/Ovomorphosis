@@ -71,6 +71,8 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
     private int deathTickCounter;
 
+    private int animatedClimbSide = NO_CLIMB_SIDE;
+
     private final CortexRuntime<OvomorphEntity, AiGoalType> brainRuntime;
 
     public final OvomorphAnimationDispatcher animationDispatcher;
@@ -367,7 +369,7 @@ public class OvomorphEntity extends AbstractAlienEntity {
 
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
-        if (hasFacehugger() && amount > 0) {
+        if (!this.level().isClientSide() && hasFacehugger() && amount > 0) {
             this.setEggState(EggStates.HATCHING.ordinal());
         }
         return super.hurt(source, amount);
@@ -417,16 +419,19 @@ public class OvomorphEntity extends AbstractAlienEntity {
     }
 
     private void playAnimation(ClientAnimState next) {
-        if (currentClientAnim == next) {
+        var climbSide = getClimbSide();
+
+        if (currentClientAnim == next && (next != ClientAnimState.HATCHING || animatedClimbSide == climbSide)) {
             return;
         }
 
         currentClientAnim = next;
+        animatedClimbSide = climbSide;
 
         switch (next) {
             case IDLE -> animationDispatcher.clientIdle();
-            case HATCHING -> animationDispatcher.clientHatching(getClimbSide());
-            case HATCHED -> animationDispatcher.clientHatched(getClimbSide() != NO_CLIMB_SIDE);
+            case HATCHING -> animationDispatcher.clientHatching(climbSide);
+            case HATCHED -> animationDispatcher.clientHatched(climbSide != NO_CLIMB_SIDE);
         }
     }
 
