@@ -8,5 +8,6 @@ public enum SurfaceMove {
     STEP_UP,
     FALL,
     LEAP,
+    CLIMB_OVER,
     SWIM
 }

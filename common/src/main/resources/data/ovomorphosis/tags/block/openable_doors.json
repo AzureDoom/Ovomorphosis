@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:wooden_doors",
+    {
+      "id": "#minecraft:mob_interactable_doors",
+      "required": false
+    }
+  ]
+}
