@@ -22,6 +22,10 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
 
     private static final int CLIMB_TICKS = 64;
 
+    private static final int CLIMB_OUT_TICKS = 42;
+
+    private static final int PERCH_OUT_TICKS = 28;
+
     private int ticks;
 
     private int hatchAt;
@@ -38,6 +42,10 @@ public final class HatchFacehuggerAction<G> implements Action<OvomorphEntity, G>
     @Override
     public ActionOutcome<G> tick(OvomorphEntity egg, Blackboard blackboard, CooldownTracker cooldowns) {
         ticks++;
+
+        if (ticks == (egg.getClimbDirection() != null ? CLIMB_OUT_TICKS : PERCH_OUT_TICKS)) {
+            egg.setFacehuggerOut(true);
+        }
 
         if (ticks == hatchAt - 1) {
             egg.setFacehuggerEmerged(true);
