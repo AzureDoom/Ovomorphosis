@@ -171,6 +171,10 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         var source = context.sourceEntity();
 
+        if (TargetingUtils.isAmbientWildlife(source)) {
+            return false;
+        }
+
         if (TargetingUtils.isHiveAlly(source)) {
             return false;
         }
@@ -453,6 +457,24 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     @Override
     public double getMaxCrawlSpeed() {
         return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public boolean canJoinPack() {
+        return this.isAlive() && !this.isNoAi() && this.getPassengers().isEmpty()
+            && this.getGrowth() >= this.getMaxGrowth() * 0.5F;
+    }
+
+    @Override
+    public @Nullable LivingEntity getHuntTarget() {
+        return brainRuntime.getBlackboard().get(CommonBlackboardKeys.TARGET);
+    }
+
+    @Override
+    public void answerCall(LivingEntity target) {
+        if (getHuntTarget() == null && TargetingUtils.validTarget(this).test(target)) {
+            brainRuntime.getBlackboard().set(CommonBlackboardKeys.TARGET, target);
+        }
     }
 
     @Override

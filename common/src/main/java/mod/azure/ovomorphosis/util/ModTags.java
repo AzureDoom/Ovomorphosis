@@ -128,6 +128,11 @@ public record ModTags() {
         CommonMod.modResource("removable_effects")
     );
 
+    public static final TagKey<Item> HEAVY_WEAPONS = TagKey.create(
+        Registries.ITEM,
+        CommonMod.modResource("heavy_weapons")
+    );
+
     public static final TagKey<Item> BURSTER_FOOD = TagKey.create(
         Registries.ITEM,
         CommonMod.modResource("burster_foods")

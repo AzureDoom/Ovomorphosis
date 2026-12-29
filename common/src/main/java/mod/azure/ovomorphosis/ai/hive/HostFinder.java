@@ -3,7 +3,6 @@ package mod.azure.ovomorphosis.ai.hive;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -16,8 +15,6 @@ import mod.azure.ovomorphosis.util.MobUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
 public final class HostFinder {
-
-    private static final float SUBDUED_HEALTH = 0.5F;
 
     private static final double SECOND_CHOICE_PENALTY = 24.0D;
 
@@ -41,7 +38,7 @@ public final class HostFinder {
                 || host instanceof Creeper
                 || type.is(ModTags.XENO_GRAB_BLACKLIST)
                 || type.is(ModTags.DANGER_ENTITIES)
-                || host instanceof Player && host.getHealth() > host.getMaxHealth() * SUBDUED_HEALTH
+                || !TargetingUtils.isWeakEnoughToGrab(host)
                 || !TargetingUtils.isFacehuggerHost(host)
                 || hive.hosts().isReserved(host.getUUID(), hunter.getUUID(), hunter.level().getGameTime())
         ) {

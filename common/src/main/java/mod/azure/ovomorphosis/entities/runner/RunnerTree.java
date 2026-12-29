@@ -15,6 +15,7 @@ import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
+import mod.azure.ovomorphosis.ai.util.PackTactics;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -41,6 +42,8 @@ public class RunnerTree {
         var moveToTargetCombat = new MoveToTargetAction<RunnerEntity, AiGoalType>(1.2D, 0.4D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<RunnerEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<RunnerEntity, AiGoalType>(95);
+        var tactics = new PackTactics();
+        var stalk = new StalkTargetAction<RunnerEntity, AiGoalType>(24, 0.3D, tactics);
 
         var lunge = new LungeAction<RunnerEntity, AiGoalType>(
             105,
@@ -152,6 +155,11 @@ public class RunnerTree {
                 return BehaviorResult.run(recover, 90);
             }
 
+            if (currentTarget == null && swim.needsShore(runner)) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(swim, 200);
+            }
+
             if (goalType == AiGoalType.SEEK_DARKNESS && currentTarget == null) {
                 return BehaviorResult.run(wander, 11);
             }
@@ -186,6 +194,13 @@ public class RunnerTree {
                 var inMeleeRange = TargetingUtils.isInAttackRange(runner, currentTarget, 2.0D);
                 var combatCoolsFree = cooldowns.ready("swipe_combo") && cooldowns.ready("tail_attack");
                 var defending = goalType == AiGoalType.DEFEND_HIVE;
+
+                if (
+                    !runner.isEyeInFluid(FluidTags.WATER)
+                        && tactics.isHoldingBack(runner, currentTarget, defending)
+                ) {
+                    return BehaviorResult.run(stalk, 24);
+                }
 
                 if (canReachVert && hasMeleeLOS) {
                     var chosenAttack = AttackSelector.select(

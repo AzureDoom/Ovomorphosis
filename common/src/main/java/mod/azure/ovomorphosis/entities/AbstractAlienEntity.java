@@ -113,12 +113,23 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     public void addAdditionalSaveData(@NotNull CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putFloat("fireToleranceNbt", getFireToleranceNbt());
+        tag.putBoolean("Compact", this.isCompact() || this.noPhysics);
+
+        if (this.isClinging()) {
+            tag.putInt("AttachFace", this.getAttachFace().get3DDataValue());
+        }
     }
 
     @Override
     public void readAdditionalSaveData(@NotNull CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.setFireToleranceNbt(tag.getFloat("fireToleranceNbt"));
+
+        if (tag.contains("AttachFace")) {
+            this.setClinging(true, Direction.from3DDataValue(tag.getInt("AttachFace")));
+        } else {
+            this.setCompact(tag.getBoolean("Compact"));
+        }
     }
 
     @Override
@@ -153,6 +164,16 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     public boolean canLeapBetweenSurfaces() {
         return false;
     }
+
+    public boolean canJoinPack() {
+        return false;
+    }
+
+    public @Nullable LivingEntity getHuntTarget() {
+        return null;
+    }
+
+    public void answerCall(LivingEntity target) {}
 
     public boolean canOpenDoors() {
         return false;

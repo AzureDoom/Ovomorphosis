@@ -166,6 +166,10 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
         var source = context.sourceEntity();
 
+        if (TargetingUtils.isAmbientWildlife(source)) {
+            return false;
+        }
+
         if (isIgnoredSource(source)) {
             return false;
         }
@@ -232,6 +236,24 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     @Override
     public double getMaxCrawlSpeed() {
         return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public boolean canJoinPack() {
+        return this.isAlive() && !this.isNoAi() && this.getPassengers().isEmpty()
+            && this.getGrowth() >= this.getMaxGrowth() * 0.5F;
+    }
+
+    @Override
+    public @Nullable LivingEntity getHuntTarget() {
+        return brainRuntime.getBlackboard().get(CommonBlackboardKeys.TARGET);
+    }
+
+    @Override
+    public void answerCall(LivingEntity target) {
+        if (getHuntTarget() == null && TargetingUtils.validTarget(this).test(target)) {
+            brainRuntime.getBlackboard().set(CommonBlackboardKeys.TARGET, target);
+        }
     }
 
     @Override
@@ -397,6 +419,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     public void readAdditionalSaveData(@NotNull CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.setGrowth(tag.getFloat("growth"));
+        this.setNoGravity(false);
 
         if (tag.hasUUID("HiveId")) {
             this.hiveId = tag.getUUID("HiveId");

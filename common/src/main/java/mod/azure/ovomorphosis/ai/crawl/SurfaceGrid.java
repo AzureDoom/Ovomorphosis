@@ -14,22 +14,47 @@ public abstract class SurfaceGrid {
 
     public static final byte DOORWAY = 5;
 
+    public static final byte PANEL = 6;
+
     public abstract byte cell(int x, int y, int z);
 
     public abstract boolean isSupport(int x, int y, int z, int side);
 
     public abstract boolean isTallBarrier(int x, int y, int z);
 
+    public abstract boolean canSlipUnder(int x, int y, int z);
+
+    public abstract double floorHeight(int x, int y, int z);
+
+    public abstract int panelSide(int x, int y, int z);
+
     public abstract double doorwayShiftX(int x, int y, int z);
 
     public abstract double doorwayShiftZ(int x, int y, int z);
 
-    public final boolean isDoorway(int x, int y, int z) {
-        return cell(x, y, z) == DOORWAY;
+    public final boolean isTight(int x, int y, int z) {
+        var cell = cell(x, y, z);
+        return cell == DOORWAY || cell == PANEL;
     }
 
-    public final boolean isAcrossDoorway(int x, int y, int z, int side) {
-        if (!isDoorway(x, y, z)) {
+    public final boolean isBlockedLeaving(int x, int y, int z, int side) {
+        return switch (cell(x, y, z)) {
+            case PANEL -> panelSide(x, y, z) == side;
+            case RAISED_FLOOR -> side == SurfaceFace.DOWN;
+            default -> isAcrossDoorway(x, y, z, side);
+        };
+    }
+
+    public final boolean isBlockedEntering(int x, int y, int z, int side) {
+        return switch (cell(x, y, z)) {
+            case PANEL -> panelSide(x, y, z) == SurfaceFace.opposite(side);
+            case RAISED_FLOOR -> side == SurfaceFace.UP;
+            default -> isAcrossDoorway(x, y, z, side);
+        };
+    }
+
+    private boolean isAcrossDoorway(int x, int y, int z, int side) {
+        if (cell(x, y, z) != DOORWAY) {
             return false;
         }
 
@@ -53,6 +78,10 @@ public abstract class SurfaceGrid {
             return false;
         }
 
+        if (cell == PANEL && face == panelSide(x, y, z)) {
+            return true;
+        }
+
         if (face == SurfaceFace.DOWN && (cell == FLUID || cell == RAISED_FLOOR)) {
             return true;
         }
@@ -67,7 +96,9 @@ public abstract class SurfaceGrid {
 
     public final boolean canStand(int x, int y, int z, int heightInCells) {
         for (var offset = 1; offset < heightInCells; offset++) {
-            if (!isPassable(x, y + offset, z)) {
+            var cell = cell(x, y + offset, z);
+
+            if (cell != OPEN && cell != FLUID) {
                 return false;
             }
         }
