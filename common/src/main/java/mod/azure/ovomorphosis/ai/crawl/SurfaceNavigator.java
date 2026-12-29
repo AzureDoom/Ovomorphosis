@@ -50,8 +50,6 @@ public final class SurfaceNavigator {
 
     private static final double STUCK_RANGE_SQR = 3.0D * 3.0D;
 
-    private static final double RAISED_HEIGHT = 0.5D;
-
     private static final double DOOR_REACH_SQR = 1.8D * 1.8D;
 
     private static final int DOOR_LOOKAHEAD = 3;
@@ -366,7 +364,13 @@ public final class SurfaceNavigator {
         if (follower == null || Math.abs(followerHalf - half) > 0.02D || followerHeight != height) {
             followerHalf = half;
             followerHeight = height;
-            follower = new SurfaceFollower(grid, height, half, mob.getUprightDimensions().width() * 0.5D);
+            follower = new SurfaceFollower(
+                grid,
+                height,
+                mob.getUprightDimensions().height(),
+                half,
+                mob.getUprightDimensions().width() * 0.5D
+            );
             search = null;
         }
     }
@@ -577,10 +581,9 @@ public final class SurfaceNavigator {
         }
 
         var size = mob.getCrawlHalf() * 2.0D;
-        var raised = grid.cell(node.x(), node.y(), node.z()) == SurfaceGrid.RAISED_FLOOR;
         var position = new Vec3(
             node.x() + 0.5D,
-            node.y() + (raised ? RAISED_HEIGHT : 0.0D),
+            node.y() + grid.floorHeight(node.x(), node.y(), node.z()),
             node.z() + 0.5D
         );
 

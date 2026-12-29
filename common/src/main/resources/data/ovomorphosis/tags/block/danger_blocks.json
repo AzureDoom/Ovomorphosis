@@ -7,7 +7,6 @@
     "minecraft:lava",
     "minecraft:cactus",
     "minecraft:magma_block",
-    "#minecraft:fences",
     {
       "id": "#avp_alien:resin",
       "required": false

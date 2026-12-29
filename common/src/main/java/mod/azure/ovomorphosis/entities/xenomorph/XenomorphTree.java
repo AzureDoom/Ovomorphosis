@@ -20,6 +20,7 @@ import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
 import mod.azure.ovomorphosis.ai.hive.VentCrawl;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
+import mod.azure.ovomorphosis.ai.util.PackTactics;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -66,6 +67,8 @@ public class XenomorphTree {
         var moveToTargetCombat = new MoveToTargetAction<XenomorphEntity, AiGoalType>(1.2D, 0.36D, 20);
         var moveToTargetAmbush = new MoveToTargetAction<XenomorphEntity, AiGoalType>(0.6D, 0.22D, 18);
         var swim = new SwimAction<XenomorphEntity, AiGoalType>(95);
+        var tactics = new PackTactics();
+        var stalk = new StalkTargetAction<XenomorphEntity, AiGoalType>(24, 0.3D, tactics);
 
         var lunge = new LungeAction<XenomorphEntity, AiGoalType>(
             105,
@@ -230,6 +233,11 @@ public class XenomorphTree {
                 }
             }
 
+            if (currentTarget == null && swim.needsShore(xenomorph)) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(swim, 200);
+            }
+
             if (
                 goalType == AiGoalType.CAPTURE_HOST && cooldowns.ready(AiKeys.HOST_CAPTURE_PAUSE)
                     && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
@@ -280,11 +288,19 @@ public class XenomorphTree {
                 var hasMeleeLOS = TargetingUtils.hasMeleeLineOfSight(xenomorph, currentTarget);
                 var cannotGrab = currentTarget.getType().builtInRegistryHolder().is(ModTags.XENO_GRAB_BLACKLIST);
                 var inMeleeRange = TargetingUtils.isInAttackRange(xenomorph, currentTarget, 2.0D);
+                var weakEnough = TargetingUtils.isWeakEnoughToGrab(currentTarget);
                 var combatCoolsFree = cooldowns.ready("swipe_combo") && cooldowns.ready("tail_attack");
                 var defending = goalType == AiGoalType.DEFEND_HIVE;
 
                 if (
-                    canReachVert && inMeleeRange && !dangerTarget && !cannotGrab
+                    !xenomorph.isEyeInFluid(FluidTags.WATER)
+                        && tactics.isHoldingBack(xenomorph, currentTarget, defending)
+                ) {
+                    return BehaviorResult.run(stalk, 24);
+                }
+
+                if (
+                    canReachVert && inMeleeRange && weakEnough && !dangerTarget && !cannotGrab
                         && TargetingUtils.isFacehuggerHost(currentTarget)
                         && (defending || (cooldowns.ready(AiKeys.CARRY_COOLDOWN)
                             && cooldowns.ready(AiKeys.GRAB_COOLDOWN)
@@ -301,7 +317,7 @@ public class XenomorphTree {
                     && executionHive.useFor(currentTarget, xenomorph.getUUID()) == HostQuota.Use.IMPREGNATE;
 
                 if (
-                    !dangerTarget && !cannotGrab && !usefulAlive && canReachVert && inMeleeRange
+                    weakEnough && !dangerTarget && !cannotGrab && !usefulAlive && canReachVert && inMeleeRange
                         && (defending || (cooldowns.ready(AiKeys.GRAB_COOLDOWN) && combatCoolsFree))
                         && xenomorph.getRandom().nextFloat() < CommonMod
                             .getConfig().entityConfigs.xenomorphConfigs.xenoExecuteChance

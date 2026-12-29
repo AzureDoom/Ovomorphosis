@@ -6,11 +6,14 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.fish.WaterAnimal;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
@@ -20,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
@@ -33,6 +37,8 @@ import mod.azure.ovomorphosis.util.ModTags;
  * Predicates are deliberately kept separate so that callers can mix and match them without duplicating filtering logic.
  */
 public final class TargetingUtils {
+
+    private static final double FIGHTER_DAMAGE = 3.0D;
 
     private TargetingUtils() {}
 
@@ -54,6 +60,26 @@ public final class TargetingUtils {
     public static boolean isHiveAlly(@Nullable Entity entity) {
         return entity instanceof AbstractAlienEntity
             && !entity.getType().builtInRegistryHolder().is(ModTags.HIVE_ENEMIES);
+    }
+
+    public static boolean isAmbientWildlife(@Nullable Entity entity) {
+        return entity instanceof WaterAnimal || entity instanceof Bat;
+    }
+
+    public static boolean isWeakEnoughToGrab(LivingEntity target) {
+        var config = CommonMod.getConfig();
+
+        if (!(target instanceof Player) && !config.grabHealthAppliesToPassiveMobs && !canFightBack(target)) {
+            return true;
+        }
+
+        return target.getHealth() <= target.getMaxHealth() * config.grabMaxHealthFraction;
+    }
+
+    private static boolean canFightBack(LivingEntity target) {
+        return target instanceof Enemy || target instanceof NeutralMob
+            || target.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
+                && target.getAttributeValue(Attributes.ATTACK_DAMAGE) >= FIGHTER_DAMAGE;
     }
 
     public static Predicate<LivingEntity> validTargetSmallDistance(LivingEntity mob) {

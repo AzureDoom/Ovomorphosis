@@ -6,9 +6,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
@@ -20,11 +22,15 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
 
     private static final double MAX_RAISED_FLOOR = 0.5D;
 
+    private static final double MAX_PANEL_THICKNESS = 0.19D;
+
     private static final double MAX_FLUSH_FLOOR = 0.1D;
 
     private static final double BARRIER_HEIGHT = 1.01D;
 
     private static final double EGG_RANGE = 24.0D;
+
+    private static final double LOW_BODY_HEIGHT = 0.8D;
 
     private static final double SMALL_BODY_WIDTH = 0.5D;
 
@@ -105,8 +111,8 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
             return HAZARD;
         }
 
-        if (isUsableDoor(state)) {
-            return DOORWAY;
+        if (state.getBlock() instanceof DoorBlock) {
+            return isUsableDoor(state) ? DOORWAY : SOLID;
         }
 
         var shape = state.getCollisionShape(level, cursor, CollisionContext.of(mob));
@@ -117,7 +123,11 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
 
         var top = shape.max(Direction.Axis.Y);
 
-        if (shape.min(Direction.Axis.Y) <= 0.01D && top <= MAX_RAISED_FLOOR) {
+        if (findPanelSide(shape) >= 0) {
+            return PANEL;
+        }
+
+        if (shape.min(Direction.Axis.Y) <= 0.01D && top <= maxRaisedFloor()) {
             return top <= MAX_FLUSH_FLOOR || mob.getBbWidth() < SMALL_BODY_WIDTH || isEmptyAbove(level, x, y, z)
                 ? RAISED_FLOOR
                 : SOLID;
@@ -127,7 +137,68 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
     }
 
     private byte openCell(int x, int y, int z) {
-        return isTallBarrier(x, y - 1, z) ? RAISED_FLOOR : OPEN;
+        if (!isTallBarrier(x, y - 1, z)) {
+            return OPEN;
+        }
+
+        return mob.getBbWidth() < SMALL_BODY_WIDTH || isEmptyAbove(mob.level(), x, y, z) ? RAISED_FLOOR : SOLID;
+    }
+
+    private double maxRaisedFloor() {
+        return Math.max(MAX_RAISED_FLOOR, 0.98D - mob.getCrawlHalf());
+    }
+
+    @Override
+    public double floorHeight(int x, int y, int z) {
+        if (cell(x, y, z) != RAISED_FLOOR) {
+            return 0.0D;
+        }
+
+        var level = mob.level();
+        cursor.set(x, y, z);
+        var shape = level.getBlockState(cursor).getCollisionShape(level, cursor, CollisionContext.of(mob));
+
+        if (!shape.isEmpty()) {
+            return shape.max(Direction.Axis.Y);
+        }
+
+        cursor.set(x, y - 1, z);
+        var below = level.getBlockState(cursor).getCollisionShape(level, cursor, CollisionContext.of(mob));
+        return below.isEmpty() ? 0.0D : Math.max(0.0D, below.max(Direction.Axis.Y) - 1.0D);
+    }
+
+    @Override
+    public int panelSide(int x, int y, int z) {
+        if (cell(x, y, z) != PANEL) {
+            return -1;
+        }
+
+        cursor.set(x, y, z);
+        var shape = mob.level()
+            .getBlockState(cursor)
+            .getCollisionShape(mob.level(), cursor, CollisionContext.of(mob));
+        return shape.isEmpty() ? -1 : findPanelSide(shape);
+    }
+
+    private static int findPanelSide(VoxelShape shape) {
+        var fromX = shape.min(Direction.Axis.X);
+        var toX = shape.max(Direction.Axis.X);
+        var fromZ = shape.min(Direction.Axis.Z);
+        var toZ = shape.max(Direction.Axis.Z);
+
+        if (shape.min(Direction.Axis.Y) > 0.01D || shape.max(Direction.Axis.Y) < 0.99D) {
+            return -1;
+        }
+
+        if (toX - fromX <= MAX_PANEL_THICKNESS) {
+            return fromX <= 0.01D ? SurfaceFace.WEST : toX >= 0.99D ? SurfaceFace.EAST : -1;
+        }
+
+        if (toZ - fromZ <= MAX_PANEL_THICKNESS) {
+            return fromZ <= 0.01D ? SurfaceFace.NORTH : toZ >= 0.99D ? SurfaceFace.SOUTH : -1;
+        }
+
+        return -1;
     }
 
     @Override
@@ -147,6 +218,19 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
 
         var shape = state.getCollisionShape(level, cursor, CollisionContext.of(mob));
         return !shape.isEmpty() && shape.max(Direction.Axis.Y) > BARRIER_HEIGHT;
+    }
+
+    @Override
+    public boolean canSlipUnder(int x, int y, int z) {
+        if (mob.getUprightDimensions().height() >= LOW_BODY_HEIGHT) {
+            return false;
+        }
+
+        cursor.set(x, y, z);
+        var shape = mob.level()
+            .getBlockState(cursor)
+            .getCollisionShape(mob.level(), cursor, CollisionContext.of(mob));
+        return !shape.isEmpty() && !Block.isFaceFull(shape, Direction.DOWN);
     }
 
     private boolean isUsableDoor(BlockState state) {
@@ -181,12 +265,8 @@ public final class LevelSurfaceGrid extends SurfaceGrid {
         cursor.set(x, y, z);
         var state = mob.level().getBlockState(cursor);
 
-        if (!(state.getBlock() instanceof DoorBlock)) {
-            return 0.0D;
-        }
-
-        var panel = state.setValue(DoorBlock.OPEN, true)
-            .getCollisionShape(mob.level(), cursor, CollisionContext.of(mob));
+        var opened = state.getBlock() instanceof DoorBlock ? state.setValue(DoorBlock.OPEN, true) : state;
+        var panel = opened.getCollisionShape(mob.level(), cursor, CollisionContext.of(mob));
 
         if (panel.isEmpty()) {
             return 0.0D;
