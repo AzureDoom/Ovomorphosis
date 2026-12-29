@@ -370,6 +370,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
             ventRoute = HiveTravel
                 .findShortcut(mob.level(), memory, mob.blockPosition(), target.blockPosition())
                 .filter(route -> !isRepeatTrip(route, blackboard, cooldowns))
+                .filter(route -> !mob.getVentHistory().isRepeat(route.entrance(), route.exit(), tick))
                 .orElse(null);
         }
 

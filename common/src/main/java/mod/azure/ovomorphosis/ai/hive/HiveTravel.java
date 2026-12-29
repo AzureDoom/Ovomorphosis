@@ -41,9 +41,15 @@ public final class HiveTravel {
 
     private static final int MAX_VENT_APPROACH = 10;
 
-    private static final double VENT_ROUTE_RANGE_SQR = 9.0D * 9.0D;
+    private static final double VENT_APPROACH_RANGE_SQR = 18.0D * 18.0D;
+
+    private static final double VENT_SECTION_RANGE_SQR = 11.0D * 11.0D;
 
     private static final double VENT_ENTRY_RANGE_SQR = 1.5D * 1.5D;
+
+    private static final int UNREACHED = 1 << 20;
+
+    private static final int CROSSING_REACH = 2;
 
     private static final int VENT_RETRY_TICKS = 400;
 
@@ -186,6 +192,13 @@ public final class HiveTravel {
 
         if (mob.level().getGameTime() >= nextVentTime) {
             ventRoute = findVentRoute(mob.level(), hive, map, position, target);
+
+            if (
+                ventRoute != null && mob.getVentHistory()
+                    .isRepeat(ventRoute.entrance(), ventRoute.exit(), mob.level().getGameTime())
+            ) {
+                ventRoute = null;
+            }
         }
     }
 
@@ -201,6 +214,7 @@ public final class HiveTravel {
             : mob.getSurfaceNavigator().moveTo(ventRoute.opening(), 1.0D, speed, style);
 
         if (result == SurfaceNavigator.Result.ARRIVED) {
+            mob.getVentHistory().record(ventRoute.entrance(), ventRoute.exit(), now);
             crawl = VentCrawl.enter(mob, ventRoute.entrance(), ventRoute.exit());
             ventRoute = null;
         } else if (result == SurfaceNavigator.Result.UNREACHABLE || result == SurfaceNavigator.Result.STUCK) {
@@ -259,63 +273,55 @@ public final class HiveTravel {
             return null;
         }
 
-        var route = map.route(start, end);
+        var walked = map.distances(start);
+        var remaining = map.distances(end);
+        var direct = remaining[start];
 
-        if (route.size() < MIN_VENT_GAIN) {
+        if (direct < MIN_VENT_GAIN) {
             return null;
         }
 
-        var steps = new HashMap<BlockPos, Integer>();
-
-        for (var vent : hive.getVentPositions()) {
-            var step = nearestStep(route, vent);
-
-            if (step >= 0) {
-                steps.put(vent, step);
-            }
-        }
-
+        var exits = new HashMap<BlockPos, Integer>();
         VentRoute best = null;
-        var bestGain = MIN_VENT_GAIN - 1;
+        var bestLength = direct - MIN_VENT_GAIN + 1;
 
-        for (var entry : steps.entrySet()) {
-            if (entry.getValue() > MAX_VENT_APPROACH) {
+        for (var entrance : hive.getVentPositions()) {
+            if (entrance.distSqr(from) > VENT_APPROACH_RANGE_SQR) {
                 continue;
             }
 
-            for (var exit : hive.getVentExits(entry.getKey())) {
-                var gain = steps.getOrDefault(exit, -1) - entry.getValue();
+            var opening = VentCrawl.findOpening(level, entrance);
+            var approach = opening == null ? -1 : stepsFrom(map, walked, opening);
 
-                if (gain <= bestGain) {
+            if (approach < 0 || approach > MAX_VENT_APPROACH) {
+                continue;
+            }
+
+            for (var exit : hive.getVentExits(entrance)) {
+                if (map.closest(remaining, exit) + approach >= bestLength) {
                     continue;
                 }
 
-                var opening = VentCrawl.findOpening(level, entry.getKey());
+                var left = exits.computeIfAbsent(exit, vent -> {
+                    var emerging = VentCrawl.findOpening(level, vent);
+                    return emerging == null ? -1 : stepsFrom(map, remaining, emerging);
+                });
 
-                if (opening != null && VentCrawl.findOpening(level, exit) != null) {
-                    bestGain = gain;
-                    best = new VentRoute(entry.getKey(), opening, exit);
+                if (left < 0 || left + approach >= bestLength) {
+                    continue;
                 }
+
+                bestLength = left + approach;
+                best = new VentRoute(entrance, opening, exit);
             }
         }
 
         return best;
     }
 
-    private static int nearestStep(List<BlockPos> route, BlockPos vent) {
-        var nearest = -1;
-        var nearestDistance = VENT_ROUTE_RANGE_SQR;
-
-        for (var i = 0; i < route.size(); i++) {
-            var distance = route.get(i).distSqr(vent);
-
-            if (distance <= nearestDistance) {
-                nearestDistance = distance;
-                nearest = i;
-            }
-        }
-
-        return nearest;
+    private static int stepsFrom(RouteMap map, int[] distances, BlockPos pos) {
+        var node = map.locate(pos);
+        return node < 0 ? -1 : distances[node];
     }
 
     private static boolean isUnderground(AbstractAlienEntity mob, BlockPos position) {
@@ -405,6 +411,8 @@ public final class HiveTravel {
                     linkPassages(i, (hollow.kind().radius() + 3.0D) * (hollow.kind().radius() + 3.0D));
                 }
             }
+
+            linkCrossings();
         }
 
         private void linkPassages(int hollow, double rangeSqr) {
@@ -421,6 +429,42 @@ public final class HiveTravel {
                     if (nodes.get(end).distSqr(center) <= rangeSqr) {
                         link(offsets[hollow], end);
                     }
+                }
+            }
+        }
+
+        private void linkCrossings() {
+            var owners = new int[nodes.size()];
+            var cells = new HashMap<BlockPos, List<Integer>>();
+
+            for (var section = 0; section < offsets.length; section++) {
+                if (sections.get(section).kind().isHollow()) {
+                    continue;
+                }
+
+                var size = sections.get(section).openPath().size();
+
+                for (var node = offsets[section]; node < offsets[section] + size; node++) {
+                    owners[node] = section;
+                    var pos = nodes.get(node);
+
+                    for (var x = -CROSSING_REACH; x <= CROSSING_REACH; x++) {
+                        for (var y = -CROSSING_REACH; y <= CROSSING_REACH; y++) {
+                            for (var z = -CROSSING_REACH; z <= CROSSING_REACH; z++) {
+                                if (x * x + y * y + z * z > CROSSING_REACH * CROSSING_REACH) {
+                                    continue;
+                                }
+
+                                for (var other : cells.getOrDefault(pos.offset(x, y, z), List.of())) {
+                                    if (owners[other] != section) {
+                                        link(node, other);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    cells.computeIfAbsent(pos, key -> new ArrayList<>()).add(node);
                 }
             }
         }
@@ -480,6 +524,42 @@ public final class HiveTravel {
             }
 
             return nearest;
+        }
+
+        private int closest(int[] distances, BlockPos vent) {
+            var closest = UNREACHED;
+
+            for (var i = 0; i < distances.length; i++) {
+                if (
+                    distances[i] >= 0 && distances[i] < closest
+                        && nodes.get(i).distSqr(vent) <= VENT_SECTION_RANGE_SQR
+                ) {
+                    closest = distances[i];
+                }
+            }
+
+            return closest;
+        }
+
+        private int[] distances(int origin) {
+            var distances = new int[nodes.size()];
+            Arrays.fill(distances, -1);
+            distances[origin] = 0;
+            var queue = new ArrayDeque<Integer>();
+            queue.add(origin);
+
+            while (!queue.isEmpty()) {
+                var node = queue.poll();
+
+                for (var next : links.get(node)) {
+                    if (distances[next] < 0) {
+                        distances[next] = distances[node] + 1;
+                        queue.add(next);
+                    }
+                }
+            }
+
+            return distances;
         }
 
         private List<BlockPos> route(int start, int end) {

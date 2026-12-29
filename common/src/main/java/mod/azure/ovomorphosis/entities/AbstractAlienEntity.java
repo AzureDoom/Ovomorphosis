@@ -37,6 +37,7 @@ import java.util.List;
 
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
+import mod.azure.ovomorphosis.ai.hive.VentHistory;
 import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.MobUtils;
@@ -68,6 +69,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     private final SurfaceOrientation surfaceOrientation = new SurfaceOrientation();
 
     private @Nullable SurfaceNavigator surfaceNavigator;
+
+    private final VentHistory ventHistory = new VentHistory();
 
     private double travelSpeed;
 
@@ -154,6 +157,10 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     }
 
     public void onSurfaceLeap(SurfaceNavigator.LeapPhase phase) {}
+
+    public VentHistory getVentHistory() {
+        return ventHistory;
+    }
 
     public @Nullable SurfaceNavigator getSurfaceNavigator() {
         if (surfaceNavigator == null && this.canClimbSurfaces() && !this.level().isClientSide()) {
