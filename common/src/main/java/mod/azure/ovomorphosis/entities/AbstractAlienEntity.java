@@ -154,6 +154,10 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         return false;
     }
 
+    public boolean canOpenDoors() {
+        return false;
+    }
+
     public void onSurfaceLeap(SurfaceNavigator.LeapPhase phase) {}
 
     public VentHistory getVentHistory() {

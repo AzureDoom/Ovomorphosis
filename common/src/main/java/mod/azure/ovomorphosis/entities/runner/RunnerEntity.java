@@ -235,6 +235,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     }
 
     @Override
+    public boolean canOpenDoors() {
+        return CommonMod.getConfig().aliensOpenDoors;
+    }
+
+    @Override
     public boolean canClimbSurfaces() {
         return true;
     }

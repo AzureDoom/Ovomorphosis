@@ -12,9 +12,30 @@ public abstract class SurfaceGrid {
 
     public static final byte RAISED_FLOOR = 4;
 
+    public static final byte DOORWAY = 5;
+
     public abstract byte cell(int x, int y, int z);
 
     public abstract boolean isSupport(int x, int y, int z, int side);
+
+    public abstract boolean isTallBarrier(int x, int y, int z);
+
+    public abstract double doorwayShiftX(int x, int y, int z);
+
+    public abstract double doorwayShiftZ(int x, int y, int z);
+
+    public final boolean isDoorway(int x, int y, int z) {
+        return cell(x, y, z) == DOORWAY;
+    }
+
+    public final boolean isAcrossDoorway(int x, int y, int z, int side) {
+        if (!isDoorway(x, y, z)) {
+            return false;
+        }
+
+        return SurfaceFace.stepX(side) != 0 && doorwayShiftX(x, y, z) != 0.0D
+            || SurfaceFace.stepZ(side) != 0 && doorwayShiftZ(x, y, z) != 0.0D;
+    }
 
     public final boolean isPassable(int x, int y, int z) {
         var cell = cell(x, y, z);
@@ -25,6 +46,10 @@ public abstract class SurfaceGrid {
         var cell = cell(x, y, z);
 
         if (cell == SOLID || cell == HAZARD) {
+            return false;
+        }
+
+        if (cell == DOORWAY && face != SurfaceFace.DOWN) {
             return false;
         }
 

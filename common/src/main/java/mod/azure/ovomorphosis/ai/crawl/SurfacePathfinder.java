@@ -25,6 +25,12 @@ public final class SurfacePathfinder {
 
     private static final int BROAD_WALL_HEIGHT = 3;
 
+    private static final float DOORWAY_COST = 1.5F;
+
+    private static final float CLIMB_OVER_COST = 2.5F;
+
+    private static final int MAX_BARRIER_HEIGHT = 6;
+
     private static final float FLUID_COST = 2.0F;
 
     private static final float AVOIDED_COST = 24.0F;
@@ -322,9 +328,14 @@ public final class SurfacePathfinder {
             relax(node, x, y, z, side, SurfaceMove.INNER_CORNER, 0.6F);
         }
 
+        if (grid.isAcrossDoorway(x, y, z, side) || grid.isAcrossDoorway(nextX, nextY, nextZ, side)) {
+            return;
+        }
+
         if (!grid.isPassable(nextX, nextY, nextZ)) {
             if (face == SurfaceFace.DOWN) {
                 expandStepUp(node, x, y, z, nextX, nextZ);
+                expandClimbOver(node, x, y, z, nextX, nextZ);
             }
             return;
         }
@@ -341,6 +352,7 @@ public final class SurfacePathfinder {
 
         if (
             grid.canAttach(wrapX, wrapY, wrapZ, wrapFace)
+                && !grid.isAcrossDoorway(wrapX, wrapY, wrapZ, face)
                 && (wrapFace != SurfaceFace.DOWN
                     || grid.cell(wrapX, wrapY, wrapZ) != SurfaceGrid.RAISED_FLOOR
                     || grid.isPassable(nextX, nextY + 1, nextZ))
@@ -357,6 +369,7 @@ public final class SurfacePathfinder {
         if (
             grid.canAttach(nextX, y + 1, nextZ, SurfaceFace.DOWN)
                 && grid.cell(nextX, y + 1, nextZ) != SurfaceGrid.RAISED_FLOOR
+                && !grid.isDoorway(nextX, y + 1, nextZ)
                 && grid.canStand(x, y, z, bodyHeight + 1)
                 && grid.canStand(nextX, y + 1, nextZ, bodyHeight)
         ) {
@@ -364,7 +377,36 @@ public final class SurfacePathfinder {
         }
     }
 
+    private void expandClimbOver(int node, int x, int y, int z, int nextX, int nextZ) {
+        for (var height = 1; height <= MAX_BARRIER_HEIGHT; height++) {
+            if (!grid.isTallBarrier(nextX, y + height - 1, nextZ) || !grid.isPassable(x, y + height, z)) {
+                return;
+            }
+
+            if (!grid.isPassable(nextX, y + height, nextZ)) {
+                continue;
+            }
+
+            if (grid.isPassable(x, y + height + 1, z) && grid.isPassable(nextX, y + height + 1, nextZ)) {
+                relax(
+                    node,
+                    nextX,
+                    y + height,
+                    nextZ,
+                    SurfaceFace.DOWN,
+                    SurfaceMove.CLIMB_OVER,
+                    CLIMB_OVER_COST + height
+                );
+            }
+            return;
+        }
+    }
+
     private void expandDiagonals(int node, int x, int y, int z, int face) {
+        if (grid.isDoorway(x, y, z)) {
+            return;
+        }
+
         for (var first = 0; first < SurfaceFace.COUNT; first++) {
             if (!SurfaceFace.isPerpendicular(face, first)) {
                 continue;
@@ -400,12 +442,10 @@ public final class SurfacePathfinder {
     }
 
     private boolean canSlideTo(int x, int y, int z, int face, int side) {
-        return grid.canAttach(
-            x + SurfaceFace.stepX(side),
-            y + SurfaceFace.stepY(side),
-            z + SurfaceFace.stepZ(side),
-            face
-        );
+        var nextX = x + SurfaceFace.stepX(side);
+        var nextY = y + SurfaceFace.stepY(side);
+        var nextZ = z + SurfaceFace.stepZ(side);
+        return grid.canAttach(nextX, nextY, nextZ, face) && !grid.isDoorway(nextX, nextY, nextZ);
     }
 
     private void expandFall(int node, int x, int y, int z, float cost) {
@@ -464,6 +504,8 @@ public final class SurfacePathfinder {
 
             if (grid.cell(x, y, z) == SurfaceGrid.FLUID) {
                 stepCost += FLUID_COST;
+            } else if (grid.cell(x, y, z) == SurfaceGrid.DOORWAY) {
+                stepCost += DOORWAY_COST;
             }
 
             if (!avoided.isEmpty() && avoided.contains(key)) {
