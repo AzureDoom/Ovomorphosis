@@ -1,10 +1,16 @@
-v1.1.2
+v1.1.3
 
-**Compatibility**
-- Added optional support for Burnt: resin burns away in its fires, and burning resin gives off toxic smoke
-- Xenomorphs, runners, chestbursters and facehuggers now recognize Burnt's fires and smoldering blocks as fire and flee from them
-- Added optional support for Nerospace: its villagers, stalkers and larger animals can be facehugged, hives can be dug on its planets, and aliens survive its hazard blocks
+**Changes**
+- Added optional compatibility with BLib and Cruor, allowing Xenomorphs and their lifecycle stages to bleed yellow-green acid blood through either mod's blood effects system.
+- Facehuggers now climb over the edge of the ovomorph and crawl down its side when hatching
+- Acid now leaves a pixel splatter on floors and walls (set Acid Style to PARTICLES in the config for the old look)
 
 **Fixes**
-- Ovomorphs no longer float in the air when there is nothing under them, including on Ad Astra planets and space stations
-- Fixed Carry On being able to pick up Ovomorphosis aliens
+- Prevented entity and block interactions from interfering with the Infection Scanner, allowing players to scan villagers and other interactable entities without triggering their normal right-click actions.
+- Fixed xenomorphs and runners endlessly jumping in and out of the same resin vents while moving around the hive
+- Fixed missing lang entry for acid blood.
+- Fixed chestbursting and eggmorphing failing to kill hosts with custom damage resistance, immunity, or deflection mechanics, improving compatibility with mods such as AVP: Predator Resurrection.
+- Fixed chestbursters and ovomorphs spawning while their hosts were still alive.
+- Fixed infections being prematurely cleared when fatal chestburst damage is unsuccessful.
+- Separated fatal chestburst damage from periodic infection damage to preserve existing infection progression and balance.
+- Fixed facehuggers still hatching from ovomorphs that had already been killed
