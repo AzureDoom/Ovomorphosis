@@ -73,6 +73,10 @@ public class OvomorphosisConfig {
     public int hiveHostSearchRange = 48;
 
     @Configurable
+    @Configurable.Synchronized
+    public boolean aliensOpenDoors = true;
+
+    @Configurable
     public AcidStyle acidStyle = AcidStyle.SPLATTER;
 
     @Configurable

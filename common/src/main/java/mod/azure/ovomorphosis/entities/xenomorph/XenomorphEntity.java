@@ -462,6 +462,11 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
     }
 
     @Override
+    public boolean canOpenDoors() {
+        return CommonMod.getConfig().aliensOpenDoors;
+    }
+
+    @Override
     public boolean canClimbSurfaces() {
         return true;
     }

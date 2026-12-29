@@ -35,6 +35,7 @@
   "config.ovomorphosis.option.hiveHostSearchRange": "Hive Host Search Range",
   "config.ovomorphosis.option.facehuggerAttachMaxTicks": "Max Facehugger Attach Ticks",
   "config.ovomorphosis.option.chestbursterFoodGrowthValue": "Chestburster Food Growth Value",
+  "config.ovomorphosis.option.aliensOpenDoors": "Xenomorphs and Runners Open Doors",
   "config.ovomorphosis.option.acidStyle": "Acid Style",
   "config.ovomorphosis.option.enableAcidBlockBreaking": "Enable Acid Block Breaking",
   "config.ovomorphosis.option.enableAcidItemBreaking": "Enable Acid Item Breaking",

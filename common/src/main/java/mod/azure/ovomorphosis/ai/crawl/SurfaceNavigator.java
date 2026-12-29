@@ -52,6 +52,10 @@ public final class SurfaceNavigator {
 
     private static final double RAISED_HEIGHT = 0.5D;
 
+    private static final double DOOR_REACH_SQR = 1.8D * 1.8D;
+
+    private static final int DOOR_LOOKAHEAD = 3;
+
     private static final double FACING_DISTANCE = 2.5D;
 
     private static final float TURN_SPEED = 20.0F;
@@ -173,6 +177,8 @@ public final class SurfaceNavigator {
             return Result.MOVING;
         }
 
+        openDoorsAhead();
+
         return switch (advanceFollower(speed)) {
             case MOVING -> {
                 applyMotion();
@@ -181,6 +187,18 @@ public final class SurfaceNavigator {
             case FINISHED -> finishRoute();
             case STUCK -> avoidCurrentNode();
         };
+    }
+
+    private void openDoorsAhead() {
+        for (var node : follower.upcoming(DOOR_LOOKAHEAD)) {
+            var x = node.centerX() - mob.getX();
+            var y = node.centerY() - mob.getY() - mob.getCrawlHalf();
+            var z = node.centerZ() - mob.getZ();
+
+            if (x * x + y * y + z * z <= DOOR_REACH_SQR) {
+                grid.openDoor(node.x(), node.y(), node.z());
+            }
+        }
     }
 
     private SurfaceFollower.Progress advanceFollower(double speed) {

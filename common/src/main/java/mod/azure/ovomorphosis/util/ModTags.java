@@ -43,6 +43,11 @@ public record ModTags() {
         CommonMod.modResource("fire_blocks")
     );
 
+    public static final TagKey<Block> OPENABLE_DOORS = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("openable_doors")
+    );
+
     public static final TagKey<Block> ACID_RESISTANT_BLOCKS = TagKey.create(
         Registries.BLOCK,
         CommonMod.modResource("acid_resistant")
