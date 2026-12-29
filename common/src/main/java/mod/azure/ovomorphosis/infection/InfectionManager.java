@@ -38,6 +38,8 @@ public final class InfectionManager {
 
     private static final Map<UUID, InfectionState> INFECTIONS = new ConcurrentHashMap<>();
 
+    private static final int BURST_RETRY_DELAY = 20;
+
     public static Map<UUID, InfectionState> snapshotForSave() {
         return new HashMap<>(INFECTIONS);
     }
@@ -116,7 +118,7 @@ public final class InfectionManager {
             state.dimension = level.dimension();
             state.isPlayer = host instanceof Player;
 
-            if (!host.isAlive()) {
+            if (!host.isAlive() || state.hasBurst) {
                 it.remove();
                 continue;
             }
@@ -154,7 +156,14 @@ public final class InfectionManager {
                 }
             }
 
-            if (state.isInDamagePhase() && !state.hasBurst) {
+            if (state.burstRetryDelay > 0) {
+                state.burstRetryDelay--;
+                if (state.burstRetryDelay > 0)
+                    continue;
+            }
+
+            var readyToBurst = state.isExpired() || (state.isInDamagePhase() && host.getHealth() <= 1F);
+            if (!readyToBurst && state.isInDamagePhase()) {
                 if (state.ticksSinceLastDamage >= 20) {
                     state.ticksSinceLastDamage = 0;
                     if (entity instanceof ServerPlayer serverPlayer) {
@@ -166,18 +175,16 @@ public final class InfectionManager {
                     applyInfectionDamage(host, level);
                     spawnBloodParticles(host, level, false);
                 }
-
-                if (host.getHealth() <= 1F) {
-                    triggerBurst(host, level);
-                    state.hasBurst = true;
-                    it.remove();
-                    continue;
-                }
+                readyToBurst = host.getHealth() <= 1F;
             }
 
-            if (state.isExpired()) {
-                triggerBurst(host, level);
-                it.remove();
+            if (readyToBurst) {
+                if (triggerBurst(host, level)) {
+                    state.hasBurst = true;
+                    it.remove();
+                } else {
+                    state.burstRetryDelay = BURST_RETRY_DELAY;
+                }
             }
         }
         if (!INFECTIONS.isEmpty()) {
@@ -210,26 +217,59 @@ public final class InfectionManager {
         host.hurt(DamageTypeRegistry.of(level, DamageTypeRegistry.XENOMORPH_INFECTION), 1F);
     }
 
-    private static void triggerBurst(LivingEntity host, ServerLevel level) {
+    private static boolean triggerBurst(LivingEntity host, ServerLevel level) {
         if (level.isClientSide())
-            return;
+            return false;
+
+        AbstractAlienEntity alien = null;
+        if (host.getType().is(ModTags.XENOMORPH_HOST)) {
+            alien = new ChestbursterEntity(EntityRegistry.CHESTBURSTER.get(), level);
+        } else if (host.getType().is(ModTags.RUNNER_HOST)) {
+            alien = new RunnerEntity(EntityRegistry.RUNNER.get(), level);
+        }
+
+        var effects = host.getActiveEffects().stream().map(MobEffectInstance::new).toList();
+        var customName = host.getCustomName();
+        if (alien != null) {
+            prepareMob(host, alien);
+        }
+
+        if (host.isAlive()) {
+            host.hurt(DamageTypeRegistry.of(level, DamageTypeRegistry.CHEST_BURST), Float.MAX_VALUE);
+        }
+        if (host.isAlive())
+            return false;
 
         level.playSound(host, host.blockPosition(), SoundRegistry.CHEST_BURST.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
         spawnBloodParticles(host, level, true);
-        if (host.getType().is(ModTags.XENOMORPH_HOST)) {
-            spawnMob(host, level, new ChestbursterEntity(EntityRegistry.CHESTBURSTER.get(), level));
-        } else if (host.getType().is(ModTags.RUNNER_HOST)) {
-            spawnMob(host, level, new RunnerEntity(EntityRegistry.RUNNER.get(), level));
+
+        if (alien != null) {
+            level.addFreshEntity(alien);
+            if (customName != null)
+                alien.setCustomName(customName);
+            for (var effect : effects) {
+                alien.addEffect(effect);
+            }
         }
 
         if (host instanceof ServerPlayer serverPlayer) {
             AdvancementUtils.triggerAdvancement(serverPlayer, "chest_burst");
         }
 
-        host.hurt(DamageTypeRegistry.of(level, DamageTypeRegistry.XENOMORPH_INFECTION), Float.MAX_VALUE);
+        return true;
     }
 
     public static void spawnMob(LivingEntity host, ServerLevel level, AbstractAlienEntity alien) {
+        prepareMob(host, alien);
+        level.addFreshEntity(alien);
+        if (host.hasCustomName())
+            alien.setCustomName(host.getCustomName());
+        for (var effect : host.getActiveEffects()) {
+            alien.addEffect(new MobEffectInstance(effect));
+        }
+    }
+
+    private static void prepareMob(LivingEntity host, AbstractAlienEntity alien) {
         var spawnPos = host.position().add(0, host.getBbHeight() * 0.5, 0);
         alien.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
 
@@ -239,12 +279,6 @@ public final class InfectionManager {
             0.6f,
             Mth.sin(angle) * 0.4f
         );
-        level.addFreshEntity(alien);
-        if (host.hasCustomName())
-            alien.setCustomName(host.getCustomName());
-        for (var effect : host.getActiveEffects()) {
-            alien.addEffect(new MobEffectInstance(effect));
-        }
     }
 
     private static void spawnBloodParticles(LivingEntity host, ServerLevel level, boolean isBurst) {
