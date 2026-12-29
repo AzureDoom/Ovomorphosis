@@ -372,7 +372,10 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
     }
 
     private void grab(E mob, ServerLevel level, HiveMemory hive, long tick) {
-        if (!delivery.choose(mob, level, hive, quarry) || !quarry.startRiding(mob, true)) {
+        if (
+            mob.hasEscaped(quarry) || !delivery.choose(mob, level, hive, quarry)
+                || !quarry.startRiding(mob, true)
+        ) {
             giveUpOnQuarry(tick);
             return;
         }
@@ -402,7 +405,7 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
             return ActionOutcome.running();
         }
 
-        if (quarry.getVehicle() != mob && !quarry.startRiding(mob, true)) {
+        if (quarry.getVehicle() != mob && (mob.hasEscaped(quarry) || !quarry.startRiding(mob, true))) {
             return ActionOutcome.failed();
         }
 

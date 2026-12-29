@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import java.util.function.Supplier;
 
 import mod.azure.ovomorphosis.blocks.*;
+import mod.azure.ovomorphosis.blocks.ShedHuskBlock;
 import mod.azure.ovomorphosis.services.XenoServices;
 
 public class BlockRegistry {
@@ -92,6 +93,23 @@ public class BlockRegistry {
     public static final Supplier<BlockItem> RESIN_CACHE_ITEM = ItemRegistry.registerItem(
         "resin_cache",
         () -> new BlockItem(RESIN_CACHE.get(), new Item.Properties())
+    );
+
+    public static final Supplier<Block> SHED_HUSK = registerBlock(
+        "shed_husk",
+        () -> new ShedHuskBlock(
+            BlockBehaviour.Properties.of()
+                .sound(SoundType.MOSS)
+                .strength(0.1F)
+                .noCollission()
+                .noOcclusion()
+                .randomTicks()
+        )
+    );
+
+    public static final Supplier<BlockItem> SHED_HUSK_ITEM = ItemRegistry.registerItem(
+        "shed_husk",
+        () -> new BlockItem(SHED_HUSK.get(), new Item.Properties())
     );
 
     static <T extends Block> Supplier<T> registerBlock(String blockName, Supplier<T> block) {

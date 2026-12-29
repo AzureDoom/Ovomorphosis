@@ -103,6 +103,11 @@ public record ModTags() {
         CommonMod.modResource("motion_trackable")
     );
 
+    public static final TagKey<EntityType<?>> TRAVELS_IN_GROUPS = TagKey.create(
+        Registries.ENTITY_TYPE,
+        CommonMod.modResource("travels_in_groups")
+    );
+
     public static final TagKey<EntityType<?>> SCANNER_BLACKLIST = TagKey.create(
         Registries.ENTITY_TYPE,
         CommonMod.modResource("scanner_blacklist")
@@ -136,6 +141,16 @@ public record ModTags() {
     public static final TagKey<Item> HEAVY_WEAPONS = TagKey.create(
         Registries.ITEM,
         CommonMod.modResource("heavy_weapons")
+    );
+
+    public static final TagKey<Item> LOUD_WEAPONS = TagKey.create(
+        Registries.ITEM,
+        CommonMod.modResource("loud_weapons")
+    );
+
+    public static final TagKey<Item> SUPPRESSED_WEAPONS = TagKey.create(
+        Registries.ITEM,
+        CommonMod.modResource("suppressed_weapons")
     );
 
     public static final TagKey<Item> BURSTER_FOOD = TagKey.create(

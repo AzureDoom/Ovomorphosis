@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,10 +35,16 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.hive.VentHistory;
+import mod.azure.ovomorphosis.ai.util.HiveAlarm;
+import mod.azure.ovomorphosis.ai.util.HiveMemory;
+import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.MobUtils;
@@ -52,6 +59,9 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     private static final double TRAVEL_SPEED_SMOOTHING = 0.4D;
 
     private static final EntityDataAccessor<Boolean> DATA_CLINGING =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private static final EntityDataAccessor<Boolean> DATA_HIDING =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
 
     private static final EntityDataAccessor<Boolean> DATA_COMPACT =
@@ -88,6 +98,16 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     private int suffocationTicks = 0;
 
+    private static final int GUNFIRE_MEMORY_TICKS = 200;
+
+    private static final double HOME_RANGE_SQR = 24.0D * 24.0D;
+
+    private long gunfireUntil;
+
+    private @Nullable UUID escapee;
+
+    private long escapeeSafeUntil;
+
     public AbstractAlienEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -105,6 +125,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         super.defineSynchedData();
 
         this.entityData.define(DATA_CLINGING, false);
+        this.entityData.define(DATA_HIDING, false);
         this.entityData.define(DATA_COMPACT, false);
         this.entityData.define(DATA_ATTACH_FACE, Direction.DOWN);
         this.entityData.define(DATA_CRAWL_FORWARD, new Vector3f(0.0F, 0.0F, 1.0F));
@@ -176,6 +197,65 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     }
 
     public void answerCall(LivingEntity target) {}
+
+    public void hearNoise(Vec3 source) {}
+
+    public void hearGunfire(Vec3 source) {
+        gunfireUntil = this.level().getGameTime() + GUNFIRE_MEMORY_TICKS;
+        hearNoise(source);
+    }
+
+    public boolean hasHeardGunfire() {
+        return this.level().getGameTime() < gunfireUntil;
+    }
+
+    public boolean isHiding() {
+        return entityData.get(DATA_HIDING);
+    }
+
+    public void setHiding(boolean hiding) {
+        entityData.set(DATA_HIDING, hiding);
+    }
+
+    public boolean hasEscaped(LivingEntity target) {
+        return target.getUUID().equals(escapee) && this.level().getGameTime() < escapeeSafeUntil;
+    }
+
+    protected void rememberEscape(LivingEntity target, int safeTicks) {
+        escapee = target.getUUID();
+        escapeeSafeUntil = this.level().getGameTime() + safeTicks;
+    }
+
+    protected void onHurtBy(@Nullable Entity attacker, float amount) {}
+
+    protected @Nullable HiveMemory getHive() {
+        return null;
+    }
+
+    public List<BlockPos> getKillZones() {
+        var hive = getHive();
+
+        return hive == null || !CommonMod.getConfig().aliensLearnDefences
+            ? List.of()
+            : hive.losses().getKillZones(this.level().getGameTime());
+    }
+
+    private void rememberDeath(DamageSource source) {
+        var hive = getHive();
+
+        if (
+            hive == null || !(this.level() instanceof ServerLevel serverLevel)
+                || !(source.getEntity() instanceof LivingEntity killer) || TargetingUtils.isHiveAlly(killer)
+                || hive.getDomeCenter()
+                    .filter(center -> center.distSqr(this.blockPosition()) <= HOME_RANGE_SQR)
+                    .isPresent()
+        ) {
+            return;
+        }
+
+        hive.losses().record(this.blockPosition(), serverLevel.getGameTime());
+        OvomorphosisSavedData.markHiveDirty(serverLevel);
+    }
 
     public boolean canOpenDoors() {
         return false;
@@ -532,6 +612,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     @Override
     public void die(@NotNull DamageSource source) {
+        rememberDeath(source);
+
         MobUtils.spawnAcid(damageSources(), source, this);
         super.die(source);
     }
@@ -545,7 +627,19 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         if (isAlive() && amount > 4F) {
             MobUtils.spawnAcid(damageSources(), source, this);
         }
-        return super.hurt(source, amount);
+        var hiding = this.isHiding();
+        var hurt = super.hurt(source, amount);
+
+        if (hurt) {
+            onHurtBy(source.getEntity(), amount);
+        }
+
+        if (hurt && hiding && source.getEntity() instanceof LivingEntity attacker) {
+            hearNoise(attacker.position());
+            HiveAlarm.disturbNest(this, attacker.position());
+        }
+
+        return hurt;
     }
 
     @Override

@@ -2,9 +2,11 @@ package mod.azure.ovomorphosis.ai.hive;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -23,11 +25,19 @@ public final class VentCrawl {
 
     private static final int RATTLE_INTERVAL = 25;
 
+    private static final int STRUGGLE_INTERVAL = 10;
+
+    private static final int CARGO_SLOWDOWN = 2;
+
     private final BlockPos entrance;
 
     private final BlockPos exit;
 
     private int remaining;
+
+    private int duration;
+
+    private @Nullable BlockPos entered;
 
     private @Nullable Entity cargo;
 
@@ -41,6 +51,7 @@ public final class VentCrawl {
             MIN_TICKS,
             MAX_TICKS
         );
+        this.duration = remaining;
     }
 
     public static VentCrawl enter(AbstractAlienEntity mob, BlockPos entrance, BlockPos exit) {
@@ -51,8 +62,18 @@ public final class VentCrawl {
         mob.setNoGravity(true);
         mob.noPhysics = true;
         crawl.hideCargo(mob);
+        crawl.entered = findOpeningFacing(mob.level(), entrance, mob.blockPosition());
+        crawl.slowForCargo();
         crawl.hold(mob);
         return crawl;
+    }
+
+    public static VentCrawl lurk(AbstractAlienEntity mob, BlockPos vent) {
+        return enter(mob, vent, vent);
+    }
+
+    public void waitInside(AbstractAlienEntity mob) {
+        hold(mob);
     }
 
     public boolean tick(AbstractAlienEntity mob) {
@@ -62,7 +83,9 @@ public final class VentCrawl {
             return false;
         }
 
-        if (remaining % RATTLE_INTERVAL == 0) {
+        if (cargo != null) {
+            struggle(mob.level());
+        } else if (remaining % RATTLE_INTERVAL == 0) {
             rattle(mob.level(), remaining % (RATTLE_INTERVAL * 2) == 0 ? entrance : exit);
         }
 
@@ -81,7 +104,9 @@ public final class VentCrawl {
     }
 
     private void emerge(AbstractAlienEntity mob, BlockPos vent) {
-        var opening = findOpening(mob.level(), vent);
+        var opening = vent.equals(entrance) && entered != null && isOpening(mob.level(), vent, entered)
+            ? entered
+            : findOpening(mob.level(), vent);
         mob.setPos(Vec3.atBottomCenterOf(opening == null ? vent : opening));
         mob.setDeltaMovement(Vec3.ZERO);
         mob.setInvisible(false);
@@ -106,6 +131,27 @@ public final class VentCrawl {
         }
     }
 
+    private void slowForCargo() {
+        if (cargo != null) {
+            remaining *= CARGO_SLOWDOWN;
+            duration = remaining;
+        }
+    }
+
+    private void struggle(Level level) {
+        if (remaining % STRUGGLE_INTERVAL != 0) {
+            return;
+        }
+
+        var progress = 1.0D - (double) remaining / duration;
+        var where = BlockPos.containing(Vec3.atCenterOf(entrance).lerp(Vec3.atCenterOf(exit), progress));
+        rattle(level, where);
+
+        if (cargo instanceof Player) {
+            level.playSound(null, where, SoundEvents.PLAYER_HURT, SoundSource.HOSTILE, 1.0F, 0.8F);
+        }
+    }
+
     private void rattle(Level level, BlockPos pos) {
         level.playSound(null, pos, SoundRegistry.VENT_RATTLE.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
     }
@@ -124,6 +170,29 @@ public final class VentCrawl {
         }
 
         return null;
+    }
+
+    public static @Nullable BlockPos findOpeningFacing(Level level, BlockPos vent, BlockPos toward) {
+        BlockPos best = null;
+
+        for (var direction : Direction.values()) {
+            var opening = vent.relative(direction);
+
+            if (
+                isOpening(level, vent, opening)
+                    && (best == null || opening.distSqr(toward) < best.distSqr(toward))
+            ) {
+                best = opening;
+            }
+        }
+
+        return best;
+    }
+
+    public static boolean isOpening(Level level, BlockPos vent, BlockPos opening) {
+        return level.isLoaded(vent) && level.getBlockState(vent).is(ModTags.VENT_BLOCKS)
+            && opening.getY() == vent.getY() && opening.distSqr(vent) == 1.0D
+            && isClear(level, opening) && isClear(level, opening.above());
     }
 
     private static boolean isClear(Level level, BlockPos pos) {

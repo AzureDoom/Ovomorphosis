@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#avp_human:guns",
+      "required": false
+    }
+  ]
+}

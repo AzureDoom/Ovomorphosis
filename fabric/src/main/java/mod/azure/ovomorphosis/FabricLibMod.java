@@ -87,6 +87,7 @@ public final class FabricLibMod implements ModInitializer {
             entries.accept(BlockRegistry.RESIN_WEB_CROSS_ITEM.get());
             entries.accept(BlockRegistry.RESIN_VENT_ITEM.get());
             entries.accept(BlockRegistry.RESIN_CACHE_ITEM.get());
+            entries.accept(BlockRegistry.SHED_HUSK_ITEM.get());
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             entries.accept(ItemRegistry.FLAMETHROWER.get());

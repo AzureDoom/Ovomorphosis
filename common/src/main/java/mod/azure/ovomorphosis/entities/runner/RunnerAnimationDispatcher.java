@@ -61,6 +61,25 @@ public class RunnerAnimationDispatcher {
         )
         .build();
 
+    private final AzCommand hideCommand = AzCommand.controllerBuilder()
+        .playSequence(
+            CommonStrings.BASE_CONTROLLER,
+            sequence -> sequence.queue(
+                "sleep",
+                properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(20.0F)
+            )
+        )
+        .build();
+
+    private final AzCommand alertCommand = AzCommand.compose(
+        fadeInAttackCommand,
+        AzCommand.create(
+            CommonStrings.ATTACK_CONTROLLER,
+            "stance2",
+            AzPlayBehaviors.LOOP
+        )
+    );
+
     private final AzCommand swimCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
         CommonStrings.SWIMMING_ANIMATION_NAME,
@@ -159,6 +178,14 @@ public class RunnerAnimationDispatcher {
 
     public void clientChrysalispose() {
         chrysalisCommand.sendForEntity(runner);
+    }
+
+    public void clientHide() {
+        hideCommand.sendForEntity(runner);
+    }
+
+    public void serverAlert() {
+        alertCommand.sendForEntity(runner);
     }
 
     public void serverAttack() {

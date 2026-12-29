@@ -23,6 +23,7 @@ import mod.azure.ovomorphosis.ai.hive.HiveBuilder;
 import mod.azure.ovomorphosis.ai.hive.HivePlanner;
 import mod.azure.ovomorphosis.ai.hive.HiveSection;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
+import mod.azure.ovomorphosis.ai.hive.LossMemory;
 import mod.azure.ovomorphosis.entities.chestburster.ChestbursterEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
 import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
@@ -696,6 +697,8 @@ public final class HiveMemory {
 
     private final Deque<ThreatRecord> recentThreats = new ArrayDeque<>();
 
+    private final LossMemory losses = new LossMemory();
+
     /**
      * A single recorded hive breach — a dome-shell resin block that was removed (broken by a player, an explosion,
      * etc.). See {@link #recordBreach}/{@link #findNearestPendingBreach}. Recorded regardless of whether the dome is
@@ -983,6 +986,10 @@ public final class HiveMemory {
         pendingBreaches.addLast(new BreachRecord(immutable, level.getGameTime()));
     }
 
+    public LossMemory losses() {
+        return losses;
+    }
+
     public void forgetBreach(BlockPos pos) {
         pendingBreaches.removeIf(breach -> breach.pos().equals(pos));
     }
@@ -1191,6 +1198,8 @@ public final class HiveMemory {
         }
         tag.put("vents", ventList);
 
+        tag.put("losses", losses.save());
+
         return tag;
     }
 
@@ -1273,6 +1282,8 @@ public final class HiveMemory {
         if (memory.structureBlockCount > 0 || !memory.ventNodes.isEmpty()) {
             memory.everHadStructure = true;
         }
+
+        memory.losses.load(tag, "losses");
 
         return memory;
     }

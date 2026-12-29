@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.ai.hive.LossMemory;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 
 public final class SurfaceNavigator {
@@ -480,6 +481,7 @@ public final class SurfaceNavigator {
             MAX_EXPANSIONS,
             avoided.keySet()
         );
+        search.avoiding(mob.getKillZones(), LossMemory.AVOID_RADIUS);
 
         if (mob.canLeapBetweenSurfaces() && routeStyle != SurfaceRouteStyle.CARRYING && now >= nextLeapTime) {
             search.withLeaps(mob.getRandom().nextInt() | 1L);

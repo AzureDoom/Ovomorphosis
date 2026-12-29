@@ -177,6 +177,10 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
             return ActionOutcome.failed(PlanFailureReason.FAILED_NO_PATH);
         }
 
+        if (mob.hasEscaped(victim)) {
+            return ActionOutcome.failed();
+        }
+
         victim.startRiding(mob, true);
 
         var webVec = Vec3.atBottomCenterOf(destination);

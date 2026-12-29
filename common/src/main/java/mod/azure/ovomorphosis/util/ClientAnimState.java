@@ -12,6 +12,7 @@ public enum ClientAnimState {
     CRAWL_HOLD,
     CARRYING,
     SWIMMING,
+    HIDING,
     IN_AIR,
     HATCHING,
     HATCHED,

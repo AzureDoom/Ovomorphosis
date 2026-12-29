@@ -28,6 +28,20 @@ public final class WeaponThreat {
             && target.getAttributeValue(Attributes.ATTACK_DAMAGE) >= CommonMod.getConfig().heavyWeaponDamage;
     }
 
+    public static boolean isGun(ItemStack stack) {
+        return !stack.isEmpty() && !(stack.getItem() instanceof CrossbowItem)
+            && (stack.is(ModTags.LOUD_WEAPONS) || stack.is(ModTags.SUPPRESSED_WEAPONS) || readAmmo(stack) != UNKNOWN);
+    }
+
+    public static boolean isSuppressed(ItemStack stack) {
+        if (stack.is(ModTags.SUPPRESSED_WEAPONS)) {
+            return true;
+        }
+
+        var tag = stack.getTag();
+        return tag != null && mentionsSuppressor(tag);
+    }
+
     private static boolean isLoadedWeapon(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
@@ -62,6 +76,27 @@ public final class WeaponThreat {
         }
 
         return loaded;
+    }
+
+    private static boolean mentionsSuppressor(CompoundTag tag) {
+        for (var key : tag.getAllKeys()) {
+            var value = tag.get(key);
+
+            if (value instanceof NumericTag count) {
+                if (isSuppressorName(key) && count.getAsInt() > 0) {
+                    return true;
+                }
+            } else if (value != null && isSuppressorName(value.toString())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSuppressorName(String name) {
+        var lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("silenc") || lower.contains("suppress");
     }
 
     private static boolean isAmmoName(String name) {

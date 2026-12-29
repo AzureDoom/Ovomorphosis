@@ -12,10 +12,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
+import mod.azure.ovomorphosis.ai.hive.HiveRoost;
 import mod.azure.ovomorphosis.ai.hive.HiveSection;
 import mod.azure.ovomorphosis.ai.hive.HiveTravel;
+import mod.azure.ovomorphosis.ai.util.HiveAlarm;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.runner.RunnerEntity;
@@ -35,6 +38,8 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
 
     private static final double POST_RADIUS = 1.5D;
 
+    private static final double ROOST_RADIUS = 0.6D;
+
     private static final int MAX_NEIGHBOURS = 1;
 
     private static final int SAMPLES = 24;
@@ -44,6 +49,10 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
     private static final int MIN_REST_TICKS = 300;
 
     private static final int EXTRA_REST_TICKS = 900;
+
+    private static final int MIN_HIDE_TICKS = 1200;
+
+    private static final int EXTRA_HIDE_TICKS = 2400;
 
     private static final int MAX_TRIP_TICKS = 1200;
 
@@ -58,6 +67,8 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
     private @Nullable BlockPos post;
 
     private boolean settled;
+
+    private boolean roosting;
 
     private long deadline;
 
@@ -99,6 +110,10 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
 
         var goal = blackboard.get(CommonBlackboardKeys.ACTIVE_GOAL_TYPE);
 
+        if (target != null && target.isAlive() && mob.isHiding()) {
+            HiveAlarm.wakeNest(mob, target);
+        }
+
         if (target != null && target.isAlive() || goal != null && goal != AiGoalType.WANDER) {
             return ActionOutcome.success();
         }
@@ -113,6 +128,8 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
         if (post == null) {
             post = choosePost(mob, hive);
             settled = false;
+            roosting = false;
+            mob.setHiding(false);
             deadline = now + MAX_TRIP_TICKS;
 
             if (post == null) {
@@ -123,20 +140,27 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
         }
 
         if (settled) {
-            if ((now + mob.getId()) % CROWD_CHECK_INTERVAL == 0 && isElbowed(mob)) {
+            if (!mob.isHiding() && (now + mob.getId()) % CROWD_CHECK_INTERVAL == 0 && isElbowed(mob)) {
                 post = null;
             }
 
             return ActionOutcome.running();
         }
 
-        switch (travel.moveTo(mob, hive, post, POST_RADIUS, speed, null)) {
+        var radius = roosting ? ROOST_RADIUS : POST_RADIUS;
+
+        switch (travel.moveTo(mob, hive, post, radius, speed, null)) {
             case ARRIVED -> {
-                settled = true;
-                deadline = now + MIN_REST_TICKS + mob.getRandom().nextInt(EXTRA_REST_TICKS);
+                if (!roosting && moveToRoost(mob, hive, now)) {
+                    return ActionOutcome.running();
+                }
+
+                settle(mob, now);
             }
             case UNREACHABLE, STUCK -> {
-                if (++failures >= MAX_FAILURES) {
+                if (roosting) {
+                    settle(mob, now);
+                } else if (++failures >= MAX_FAILURES) {
                     post = null;
                     failures = 0;
                 }
@@ -150,6 +174,7 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
     @Override
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
         travel.leaveVent(mob);
+        mob.setHiding(false);
 
         if (mob.getSurfaceNavigator() != null) {
             mob.getSurfaceNavigator().stop();
@@ -170,6 +195,36 @@ public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements
     @Override
     public int priority() {
         return priority;
+    }
+
+    private boolean moveToRoost(E mob, HiveMemory hive, long now) {
+        if (!CommonMod.getConfig().aliensHideInHive) {
+            return false;
+        }
+
+        hive.posts().remove(mob.getUUID());
+        var roost = HiveRoost.find(mob, hive.posts().values());
+
+        if (roost != null) {
+            post = roost;
+            roosting = true;
+            deadline = now + MAX_TRIP_TICKS;
+        }
+
+        hive.posts().put(mob.getUUID(), post);
+        return roost != null;
+    }
+
+    private void settle(E mob, long now) {
+        settled = true;
+
+        if (roosting && mob.getSurfaceNavigator().grabSurface() && mob.isOffFloor()) {
+            mob.setHiding(true);
+            deadline = now + MIN_HIDE_TICKS + mob.getRandom().nextInt(EXTRA_HIDE_TICKS);
+            return;
+        }
+
+        deadline = now + MIN_REST_TICKS + mob.getRandom().nextInt(EXTRA_REST_TICKS);
     }
 
     private static @Nullable BlockPos choosePost(AbstractAlienEntity mob, HiveMemory hive) {

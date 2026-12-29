@@ -14,7 +14,10 @@ import java.util.List;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.*;
+import mod.azure.ovomorphosis.ai.actions.CutLightsAction;
+import mod.azure.ovomorphosis.ai.actions.RevealAction;
 import mod.azure.ovomorphosis.ai.actions.xenomorph.*;
+import mod.azure.ovomorphosis.ai.actions.xenomorph.SnatchAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
@@ -69,6 +72,17 @@ public class XenomorphTree {
         var swim = new SwimAction<XenomorphEntity, AiGoalType>(95);
         var tactics = new PackTactics();
         var stalk = new StalkTargetAction<XenomorphEntity, AiGoalType>(24, 0.3D, tactics);
+        var cutLights = new CutLightsAction<XenomorphEntity, AiGoalType>(27, 0.36D, tactics);
+        var reveal = new RevealAction<XenomorphEntity, AiGoalType>(
+            26,
+            x -> x.animationDispatcher.serverAlert(),
+            x -> x.animationDispatcher.serverStopAttack()
+        );
+        var snatch = new SnatchAction<XenomorphEntity, AiGoalType>(
+            121,
+            x -> x.animationDispatcher.serverCarry(),
+            x -> x.animationDispatcher.serverStopAttack()
+        );
 
         var lunge = new LungeAction<XenomorphEntity, AiGoalType>(
             105,
@@ -288,14 +302,27 @@ public class XenomorphTree {
                 var hasMeleeLOS = TargetingUtils.hasMeleeLineOfSight(xenomorph, currentTarget);
                 var cannotGrab = currentTarget.getType().is(ModTags.XENO_GRAB_BLACKLIST);
                 var inMeleeRange = TargetingUtils.isInAttackRange(xenomorph, currentTarget, 2.0D);
-                var weakEnough = TargetingUtils.isWeakEnoughToGrab(currentTarget);
+                var weakEnough = TargetingUtils.isWeakEnoughToGrab(currentTarget)
+                    && !xenomorph.hasEscaped(currentTarget);
                 var combatCoolsFree = cooldowns.ready("swipe_combo") && cooldowns.ready("tail_attack");
                 var defending = goalType == AiGoalType.DEFEND_HIVE;
 
-                if (
-                    !xenomorph.isEyeInFluid(FluidTags.WATER)
-                        && tactics.isHoldingBack(xenomorph, currentTarget, defending)
-                ) {
+                if (snatch.canSnatch(xenomorph, currentTarget, blackboard)) {
+                    return BehaviorResult.run(snatch, 121);
+                }
+
+                if (reveal.shouldReveal(xenomorph, currentTarget, defending)) {
+                    return BehaviorResult.run(reveal, 26);
+                }
+
+                var holdingBack = !xenomorph.isEyeInFluid(FluidTags.WATER)
+                    && tactics.isHoldingBack(xenomorph, currentTarget, defending);
+
+                if (!defending && tactics.isCuttingLights()) {
+                    return BehaviorResult.run(cutLights, 27);
+                }
+
+                if (holdingBack) {
                     return BehaviorResult.run(stalk, 24);
                 }
 
@@ -420,7 +447,8 @@ public class XenomorphTree {
 
         if (
             cooldowns.isOnCooldown(AiKeys.HIVE_NOISE_COOLDOWN)
-                || noise.distSqr(xenomorph.blockPosition()) > BUILDER_HEARING_SQR
+                || !xenomorph.hasHeardGunfire()
+                    && noise.distSqr(xenomorph.blockPosition()) > BUILDER_HEARING_SQR
         ) {
             return false;
         }

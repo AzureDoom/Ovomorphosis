@@ -43,12 +43,15 @@ import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.goap.*;
 import mod.azure.ovomorphosis.ai.util.*;
+import mod.azure.ovomorphosis.ai.util.GunfireAlarm;
+import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.AlienHitboxes;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.Growable;
+import mod.azure.ovomorphosis.util.ModTags;
 
 public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHitboxHolder {
 
@@ -160,7 +163,19 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             return false;
         }
 
-        if (!isSignificantEvent(gameEvent)) {
+        var resinBroken = gameEvent == GameEvent.BLOCK_DESTROY && context.sourceEntity() != null
+            && context.affectedState() != null && context.affectedState().is(ModTags.RESIN);
+        var shot = gameEvent == GameEvent.PROJECTILE_SHOOT;
+
+        if (!resinBroken && !isSignificantEvent(gameEvent)) {
+            return false;
+        }
+
+        if (this.isHiding() && !resinBroken && !shot && !(gameEvent == GameEvent.EXPLODE)) {
+            return false;
+        }
+
+        if (shot && GunfireAlarm.isMuffled(context.sourceEntity(), this)) {
             return false;
         }
 
@@ -241,6 +256,16 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
     @Override
     public double getMaxCrawlSpeed() {
         return MAX_CRAWL_SPEED;
+    }
+
+    @Override
+    public void hearNoise(Vec3 source) {
+        targetSelector.hearSound(source);
+    }
+
+    @Override
+    protected @Nullable HiveMemory getHive() {
+        return brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
     }
 
     @Override
@@ -339,7 +364,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
     @Override
     protected @Nullable SoundEvent getAmbientSound() {
-        if (this.isDormant()) {
+        if (this.isDormant() || this.isHiding()) {
             return null;
         }
         return SoundRegistry.XENOMORPH_IDLE.get();
@@ -565,6 +590,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             case CRAWL_HOLD -> animationDispatcher.clientCrawlHold();
             case SLEEP -> animationDispatcher.clientSleep();
             case SWIMMING -> animationDispatcher.clientSwim();
+            case HIDING -> animationDispatcher.clientHide();
         }
     }
 
@@ -581,6 +607,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
         if (this.isInWater()) {
             playAnimation(ClientAnimState.SWIMMING);
+            return;
+        }
+
+        if (this.isHiding()) {
+            playAnimation(ClientAnimState.HIDING);
             return;
         }
 
