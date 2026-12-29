@@ -24,7 +24,8 @@ public class OvomorphAnimator extends AzEntityAnimator<OvomorphEntity> {
     @Override
     public void registerControllers(AzAnimationControllerContainer<OvomorphEntity> animationControllerContainer) {
         animationControllerContainer.add(
-            AzAnimationController.builder(this, CommonStrings.BASE_CONTROLLER).build()
+            AzAnimationController.builder(this, CommonStrings.BASE_CONTROLLER).build(),
+            AzAnimationController.builder(this, CommonStrings.FACEHUGGER_CONTROLLER).build()
         );
     }
 

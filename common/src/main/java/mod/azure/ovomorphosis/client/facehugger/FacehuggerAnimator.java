@@ -94,7 +94,7 @@ public class FacehuggerAnimator extends AzEntityAnimator<FacehuggerEntity> {
                 "gTail6",
                 "gTail7",
                 "gTail8"
-            ).suspendedWhen(FacehuggerEntity::isWindingUp)
+            ).suspendedWhen(facehugger -> facehugger.isWindingUp() || facehugger.isEmerging())
         ).priority(50);
 
         modifiers.add(

@@ -57,6 +57,13 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
         EntityDataSerializers.BOOLEAN
     );
 
+    private static final EntityDataAccessor<Boolean> IS_EMERGING = SynchedEntityData.defineId(
+        FacehuggerEntity.class,
+        EntityDataSerializers.BOOLEAN
+    );
+
+    private static final int EMERGE_TICKS = 10;
+
     private final CortexRuntime<FacehuggerEntity, AiGoalType> brainRuntime;
 
     public final FacehuggerAnimationDispatcher animationDispatcher;
@@ -69,6 +76,8 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
     private int regenCooldown = 0;
 
+    private int emergeTicks = 0;
+
     public FacehuggerEntity(EntityType<? extends AbstractAlienEntity> entityType, Level level) {
         super(entityType, level);
         this.animationDispatcher = new FacehuggerAnimationDispatcher(this);
@@ -80,6 +89,27 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
             new TargetSensor<>(targetSelector, 2, TargetSensor.lineOfSight()),
             FacehuggerTree.create()
         );
+    }
+
+    public void beginEmerging() {
+        emergeTicks = EMERGE_TICKS;
+        this.entityData.set(IS_EMERGING, true);
+    }
+
+    public boolean isEmerging() {
+        return this.entityData.get(IS_EMERGING);
+    }
+
+    private boolean tickEmerging() {
+        if (!isEmerging()) {
+            return false;
+        }
+
+        if (--emergeTicks <= 0) {
+            this.entityData.set(IS_EMERGING, false);
+        }
+
+        return true;
     }
 
     public boolean isWindingUp() {
@@ -112,10 +142,13 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         if (!this.level().isClientSide()) {
             tickPassiveRegen();
-            tickGoalPlanner();
-            brainRuntime.tick();
-            tickLeapRecovery();
-            tickSurfaceNavigation();
+
+            if (!tickEmerging()) {
+                tickGoalPlanner();
+                brainRuntime.tick();
+                tickLeapRecovery();
+                tickSurfaceNavigation();
+            }
         }
 
         this.handleAttachmentToHost();
@@ -215,6 +248,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         this.entityData.define(IS_INFERTILE, false);
         this.entityData.define(IS_WINDING_UP, false);
+        this.entityData.define(IS_EMERGING, false);
     }
 
     @Override
@@ -317,7 +351,8 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
     public void playAnimation(ClientAnimState next) {
         if (
-            currentClientAnim == next && (next == ClientAnimState.DEATH || lastAnimationTick == this.tickCount)
+            currentClientAnim == next && (next == ClientAnimState.DEATH || next == ClientAnimState.EMERGING
+                || lastAnimationTick == this.tickCount)
         ) {
             return;
         }
@@ -327,6 +362,7 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         switch (next) {
             case DEATH -> animationDispatcher.clientDeath();
+            case EMERGING -> animationDispatcher.clientEmerge();
             case WALK -> animationDispatcher.clientWalk();
             case RUN -> animationDispatcher.clientRun();
             case IDLE -> animationDispatcher.clientIdle();
@@ -342,6 +378,11 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
         }
 
         if (this.isAttachedToHost()) {
+            return;
+        }
+
+        if (this.isEmerging()) {
+            playAnimation(ClientAnimState.EMERGING);
             return;
         }
 
