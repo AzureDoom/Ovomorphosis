@@ -13,6 +13,8 @@ public final class InfectionState {
 
     public int ticksSinceLastDamage;
 
+    public int burstRetryDelay;
+
     public boolean hasBurst;
 
     public BlockPos lastKnownPos;

@@ -516,21 +516,27 @@ public final class EggmorphTracker {
         releasePhysics(entry);
         sendClear(entry);
 
-        var ovomorph = new OvomorphEntity(EntityRegistry.OVOMORPH.get(), entry.entity.level());
+        if (!(entry.entity.level() instanceof ServerLevel level))
+            return;
+
+        var effects = entry.entity.getActiveEffects().stream().map(MobEffectInstance::new).toList();
+        entry.entity.hurtServer(level, DamageTypeRegistry.of(level, DamageTypeRegistry.EGGMORPH), Float.MAX_VALUE);
+        if (entry.entity.isAlive())
+            return;
+
+        var ovomorph = new OvomorphEntity(EntityRegistry.OVOMORPH.get(), level);
         ovomorph.setPos(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5);
         ovomorph.noPhysics = true;
-        entry.entity.level().addFreshEntity(ovomorph);
+        level.addFreshEntity(ovomorph);
         ovomorph.noPhysics = false;
 
-        for (var effect : entry.entity.getActiveEffects()) {
-            ovomorph.addEffect(new MobEffectInstance(effect));
+        for (var effect : effects) {
+            ovomorph.addEffect(effect);
         }
 
         if (entry.entity instanceof ServerPlayer serverPlayer) {
             AdvancementUtils.triggerAdvancement(serverPlayer, "eggmorphed");
         }
-
-        entry.entity.hurt(DamageTypeRegistry.of(entry.entity.level(), DamageTypeRegistry.EGGMORPH), Float.MAX_VALUE);
     }
 
     private boolean hasLeft(LivingEntity entity) {
