@@ -26,6 +26,7 @@ import java.util.List;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.hive.VentCrawl;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
+import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -167,6 +168,11 @@ public final class VentTraversalAction<E extends Mob, G> implements Action<E, G>
         blackboard.set(AiKeys.LAST_VENT_ENTRANCE, entrance);
         blackboard.set(AiKeys.LAST_VENT_EXIT, exit);
         cooldowns.set(AiKeys.VENT_REPEAT_COOLDOWN, REPEAT_TICKS);
+
+        if (mob instanceof AbstractAlienEntity alien) {
+            alien.getVentHistory().record(entrance, exit, level.getGameTime());
+        }
+
         return ActionOutcome.running();
     }
 
