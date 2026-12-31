@@ -26,6 +26,8 @@
   ],
   "client": [
     "client.FirstPersonHandsAndItemsMixin",
+    "client.EntityRenderDispatcherMixin",
+    "client.EntityRenderStateMixin",
     "client.HeldItemRendererMixin",
     "client.LivingEntityRendererMixin",
     "client.LivingEntityRenderStateMixin",

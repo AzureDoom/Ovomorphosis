@@ -46,6 +46,8 @@ public final class InfectionManager {
 
     private static final int DIAGNOSTICS_INTERVAL_TICKS = 1200;
 
+    private static final int SPASM_INTERVAL = 10;
+
     private static boolean hadInfections;
 
     public static Map<UUID, InfectionState> snapshotForSave() {
@@ -109,6 +111,10 @@ public final class InfectionManager {
 
     public static void clearInfection(LivingEntity entity) {
         INFECTIONS.remove(entity.getUUID());
+
+        if (entity.isAlive()) {
+            stopBursting(entity);
+        }
     }
 
     public static void tick(ServerLevel level) {
@@ -140,6 +146,7 @@ public final class InfectionManager {
                     && (player.isCreative() || player.isSpectator())
             ) {
                 state.hasBurst = false;
+                stopBursting(host);
                 it.remove();
                 continue;
             }
@@ -174,7 +181,8 @@ public final class InfectionManager {
                     continue;
             }
 
-            var readyToBurst = state.isExpired() || (state.isInDamagePhase() && host.getHealth() <= 1F);
+            var readyToBurst = state.burstTicks > 0 || state.isExpired() || (state.isInDamagePhase() && host
+                .getHealth() <= 1F);
             if (!readyToBurst && state.isInDamagePhase()) {
                 if (state.ticksSinceLastDamage >= 20) {
                     state.ticksSinceLastDamage = 0;
@@ -190,11 +198,16 @@ public final class InfectionManager {
             }
 
             if (readyToBurst) {
+                if (windUpBurst(host, level, state))
+                    continue;
+
                 if (triggerBurst(host, level)) {
                     state.hasBurst = true;
                     it.remove();
                 } else {
                     state.burstRetryDelay = BURST_RETRY_DELAY;
+                    state.burstTicks = 0;
+                    stopBursting(host);
                 }
             }
         }
@@ -255,6 +268,35 @@ public final class InfectionManager {
         host.hurtServer(level, DamageTypeRegistry.of(level, DamageTypeRegistry.XENOMORPH_INFECTION), 1F);
     }
 
+    private static boolean windUpBurst(LivingEntity host, ServerLevel level, InfectionState state) {
+        if (state.burstTicks >= BurstingHost.WIND_UP_TICKS)
+            return false;
+
+        var bursting = (BurstingHost) host;
+
+        if (state.burstTicks == 0 || !bursting.ovomorphosis$isBursting()) {
+            state.burstTicks = 0;
+            bursting.ovomorphosis$setBursting(true);
+            level.broadcastEntityEvent(host, BurstingHost.START_EVENT);
+        }
+
+        if (state.burstTicks % SPASM_INTERVAL == 0) {
+            spawnBloodParticles(host, level, false);
+        }
+
+        state.burstTicks++;
+        return true;
+    }
+
+    private static void stopBursting(LivingEntity host) {
+        var bursting = (BurstingHost) host;
+
+        if (host.level() instanceof ServerLevel level && bursting.ovomorphosis$isBursting()) {
+            bursting.ovomorphosis$setBursting(false);
+            level.broadcastEntityEvent(host, BurstingHost.STOP_EVENT);
+        }
+    }
+
     private static boolean triggerBurst(LivingEntity host, ServerLevel level) {
         if (level.isClientSide())
             return false;
@@ -298,6 +340,7 @@ public final class InfectionManager {
     }
 
     public static void spawnMob(LivingEntity host, ServerLevel level, AbstractAlienEntity alien) {
+        stopBursting(host);
         prepareMob(host, alien);
         level.addFreshEntity(alien);
         if (host.hasCustomName())

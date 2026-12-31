@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -22,6 +23,7 @@ import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.client.facehugger.EntityHeadData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.facehugger.FacehuggerEntity;
+import mod.azure.ovomorphosis.infection.BurstingHost;
 import mod.azure.ovomorphosis.infection.EggmorphTracker;
 import mod.azure.ovomorphosis.infection.InfectionManager;
 
@@ -29,7 +31,13 @@ import mod.azure.ovomorphosis.infection.InfectionManager;
  * @author Boston Vanseghi/AzureDoom
  */
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin extends Entity {
+public abstract class LivingEntityMixin extends Entity implements BurstingHost {
+
+    @Unique
+    private boolean ovomorphosis$bursting;
+
+    @Unique
+    private int ovomorphosis$burstStart;
 
     protected LivingEntityMixin(EntityType<?> type, Level world) {
         super(type, world);
@@ -92,10 +100,31 @@ public abstract class LivingEntityMixin extends Entity {
         }
     }
 
+    @Override
+    public void ovomorphosis$setBursting(boolean bursting) {
+        ovomorphosis$bursting = bursting;
+        ovomorphosis$burstStart = this.tickCount;
+    }
+
+    @Override
+    public float ovomorphosis$getBurstAge(float partialTick) {
+        var age = this.tickCount - ovomorphosis$burstStart + partialTick;
+        return ovomorphosis$bursting && age < WIND_UP_TICKS + RECOIL_TICKS ? age : -1.0F;
+    }
+
+    @Inject(method = "handleEntityEvent", at = @At("HEAD"), cancellable = true)
+    private void ovomorphosis$handleBurstEvent(byte id, CallbackInfo ci) {
+        if (id == START_EVENT || id == STOP_EVENT) {
+            ovomorphosis$setBursting(id == START_EVENT);
+            ci.cancel();
+        }
+    }
+
     @Inject(method = { "isImmobile" }, at = { @At("RETURN") }, cancellable = true)
     protected void ovomorphosis$isImmobile(CallbackInfoReturnable<Boolean> callbackInfo) {
         if (
             this.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance)
+                || ovomorphosis$isBursting()
                 || !this.level().isClientSide() && EggmorphTracker.isHeld(TargetingUtils.self(this))
         )
             callbackInfo.setReturnValue(true);
