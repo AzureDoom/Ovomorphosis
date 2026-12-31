@@ -194,6 +194,7 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
         }
 
         var center = Vec3.atCenterOf(targetBlock);
+        mob.facePoint(center, 20.0F);
         mob.getLookControl().setLookAt(center.x, center.y, center.z, 30f, 30f);
 
         var hardness = state.getDestroySpeed(level, targetBlock);

@@ -372,6 +372,8 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
     }
 
     private void grab(E mob, ServerLevel level, HiveMemory hive, long tick) {
+        mob.faceTarget(quarry, 180.0F);
+
         if (
             mob.hasEscaped(quarry) || !delivery.choose(mob, level, hive, quarry)
                 || !quarry.startRiding(mob, true)
