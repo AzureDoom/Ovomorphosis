@@ -1,0 +1,8 @@
+{
+  "entities": ["mca:female_villager", "mca:female_zombie_villager"],
+  "size": [7.6, 6.8, 7.6],
+  "position": [-3.8, 20.4, -3.8],
+  "pivot": [0, 20.4, 0],
+  "vertical_offset": "-size_y * 0.632",
+  "face_offset": "size_z * 0.6"
+}
