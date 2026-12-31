@@ -1,31 +1,27 @@
-v1.1.4
+v1.1.5
 
 **Changes**
-- Xenomorphs and runners can now open wooden doors (toggle with Xenomorphs and Runners Open Doors in the config, or edit the ovomorphosis:openable_doors block tag)
-- Lone xenomorphs and runners now stalk heavily armed targets and call for help, then rush once enough have gathered (configurable)
-- Aliens now only grab players and dangerous mobs at 50% health or lower (configurable)
-- Added the ovomorphosis:heavy_weapons item tag
-- Players grabbed by a xenomorph can now struggle free by mashing the movement keys
-- Resting aliens hide curled up against hive resin until disturbed
-- Xenomorphs can snatch weakened, lone targets into vents or from ceilings
-- Alien packs cut the lights before rushing
-- Aliens shadow groups and pick off stragglers
-- Hives learn to avoid places where aliens keep dying
-- Gunfire draws aliens from much further away, unless suppressed
-- Lone aliens sometimes reveal themselves slowly before attacking
-- Chestbursters leave shed husks behind as they grow
-- Added config options for all of the above
+- Hives now respect the mobGriefing gamerule fully: with it off, aliens no longer start, dig, line or repair nests
+- Xenomorphs now start their nest before picking fights with hostile mobs, while still hunting players and nearby prey and defending themselves (toggle with Xenomorphs Found Their Nest Before Fighting Hostile Mobs in the config)
+- Xenomorphs and runners can now spot targets through glass and smash their way in (toggle with Xenomorphs and Runners See and Smash Through Glass in the config, or edit the ovomorphosis:see_through block tag)
+- Added all Ovomorphosis mobs to the AVP Predator hated enemies tag, so Predators attack them on sight
+- Added a config option for how many chunks per dimension infected hosts can keep loaded
+- Added an optional hive and infection diagnostics log, off by default
+- Xenomorphs and runners can now spot targets through glass and smash their way in (toggle with Xenomorphs and Runners See and Smash Through Glass in the config, or edit the ovomorphosis:see_through block tag)
 
 **Fixes**
-- Fixed aliens getting stuck walking into fences and walls instead of climbing over them
-- Fixed aliens getting trapped inside houses because they treated doors, even open ones, as solid blocks
-- Fixed aliens refusing to climb over fences
-- Fixed xenomorphs and runners getting stuck in low hallways with slabs, lanterns or other small blocks on the floor
-- Fixed aliens getting confused on beds, slab floors and closed trapdoors
-- Fixed aliens being unable to use ladder shafts and open trapdoors
-- Fixed facehuggers getting stuck under hoppers, azaleas and upside-down stairs
-- Fixed crawling aliens reloading at full height inside tunnels
-- Fixed runners floating after reloading while inside a vent
-- Fixed hives being built in the sky or over open water
-- Fixed aliens swimming in place and bunching up underwater
-- Fixed aliens chasing the sounds of fish
+- Fixed xenomorphs endlessly fighting at pillager outposts instead of starting their nest
+- Fixed xenomorphs abandoning a half-dug nest to put out lights, chase noises or wait for nightfall
+- Fixed xenomorphs standing next to a target without attacking when they had nowhere to carry it
+- Fixed xenomorphs getting stuck holding a host when they could not reach their eggs or webs
+- Fixed hives never counting their own population, eggs and restrained hosts, so hive population and egg limits were ignored
+- Fixed facehuggers not lining up with the faces of Minecraft Comes Alive villagers
+- Fixed aliens not turning to face their target when swiping, tail attacking, lunging, grabbing and facehugging
+- Fixed xenomorphs grabbing targets through walls
+- Fixed xenomorphs and runners walking past targets in plain view when the head was hidden, such as through a doorway
+- Fixed new hives deleting the block at their center, even with mobGriefing off
+- Fixed the last cured infection or freed resin web host coming back after a restart
+- Fixed infected hosts that no longer exist keeping chunks loaded forever
+- Fixed aliens loading extra chunks while looking for vents and resin webs, and made the vent search much cheaper
+- Fixed hosts held in resin webs losing their web position after a restart
+- Fixed xenomorphs grabbing targets through walls

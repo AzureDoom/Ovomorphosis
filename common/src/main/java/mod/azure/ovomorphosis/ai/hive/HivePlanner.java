@@ -31,6 +31,8 @@ public final class HivePlanner {
 
     private static final double RELOCATE_RANGE_SQR = 32.0D * 32.0D;
 
+    private static final double MOVED_RANGE_SQR = 8.0D * 8.0D;
+
     private static final int SETTLE_DEPTH = 32;
 
     private static final int SITE_SEARCH_RADIUS = 24;
@@ -86,6 +88,14 @@ public final class HivePlanner {
 
         if (missing >= EXPOSED_DEPTH) {
             var burrow = planBurrow(level, origin, missing, random);
+            var workerMissing = missingDepth(level, worker);
+
+            if (
+                burrow.isEmpty() && workerMissing >= EXPOSED_DEPTH
+                    && origin.distSqr(worker) > MOVED_RANGE_SQR
+            ) {
+                burrow = planBurrow(level, worker, workerMissing, random);
+            }
 
             if (!burrow.isEmpty()) {
                 hive.moveDomeCenter(burrow.get(burrow.size() - 1).start());

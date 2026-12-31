@@ -16,10 +16,14 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 import mod.azure.ovomorphosis.CommonMod;
@@ -39,6 +43,10 @@ import mod.azure.ovomorphosis.util.ModTags;
 public final class TargetingUtils {
 
     private static final double FIGHTER_DAMAGE = 3.0D;
+
+    private static final double MAX_SIGHT_SQR = 128.0D * 128.0D;
+
+    private static final double BODY_SIGHT_SQR = 32.0D * 32.0D;
 
     private TargetingUtils() {}
 
@@ -165,10 +173,10 @@ public final class TargetingUtils {
     public static Predicate<LivingEntity> inRangeOrVisible(LivingEntity mob) {
         return e -> {
             if (e.isCrouching()) {
-                return mob.hasLineOfSight(e);
+                return canSee(mob, e);
             }
             double dist = mob.distanceToSqr(e);
-            return dist <= 4096 || mob.hasLineOfSight(e);
+            return dist <= 4096 || canSee(mob, e);
         };
     }
 
@@ -236,6 +244,84 @@ public final class TargetingUtils {
 
     public static boolean isFacehuggerAttached(Entity entity) {
         return (entity != null && entity.getPassengers().stream().anyMatch(FacehuggerEntity.class::isInstance));
+    }
+
+    public static boolean canSee(LivingEntity viewer, LivingEntity target) {
+        for (var point : sightPoints(viewer, target)) {
+            var glass = new BlockPos[1];
+
+            if (
+                isSightClear(viewer, point, glass)
+                    && (glass[0] == null || CommonMod.getConfig().aliensSeeThroughGlass)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static @Nullable BlockPos findGlassBetween(LivingEntity viewer, LivingEntity target) {
+        BlockPos nearest = null;
+
+        for (var point : sightPoints(viewer, target)) {
+            var glass = new BlockPos[1];
+
+            if (!isSightClear(viewer, point, glass)) {
+                continue;
+            }
+
+            if (glass[0] == null) {
+                return null;
+            }
+
+            if (nearest == null) {
+                nearest = glass[0];
+            }
+        }
+
+        return nearest;
+    }
+
+    private static List<Vec3> sightPoints(LivingEntity viewer, LivingEntity target) {
+        var distance = viewer.getEyePosition().distanceToSqr(target.getEyePosition());
+
+        if (viewer.level() != target.level() || distance > MAX_SIGHT_SQR) {
+            return List.of();
+        }
+
+        return distance > BODY_SIGHT_SQR
+            ? List.of(target.getEyePosition())
+            : List.of(
+                target.getEyePosition(),
+                new Vec3(target.getX(), target.getY(0.5D), target.getZ()),
+                new Vec3(target.getX(), target.getY(0.1D), target.getZ())
+            );
+    }
+
+    private static boolean isSightClear(LivingEntity viewer, Vec3 to, BlockPos[] glass) {
+        var from = viewer.getEyePosition();
+        var context = CollisionContext.of(viewer);
+        Boolean clear = BlockGetter.traverseBlocks(from, to, viewer.level(), (level, pos) -> {
+            var state = level.getBlockState(pos);
+            var shape = state.getCollisionShape(level, pos, context);
+
+            if (shape.isEmpty() || shape.clip(from, to, pos) == null) {
+                return null;
+            }
+
+            if (!state.is(ModTags.SEE_THROUGH)) {
+                return Boolean.FALSE;
+            }
+
+            if (glass[0] == null) {
+                glass[0] = pos.immutable();
+            }
+
+            return null;
+        }, level -> Boolean.TRUE);
+
+        return Boolean.TRUE.equals(clear);
     }
 
     public static boolean hasMeleeLineOfSight(Mob mob, LivingEntity target) {

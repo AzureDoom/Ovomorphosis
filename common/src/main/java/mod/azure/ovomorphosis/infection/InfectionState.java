@@ -23,6 +23,8 @@ public final class InfectionState {
 
     public boolean isPlayer;
 
+    public int missingTicks;
+
     public InfectionState(int duration) {
         this.duration = duration;
         this.ticks = 0;

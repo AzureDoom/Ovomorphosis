@@ -28,6 +28,7 @@ import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.CargoCarrier;
+import mod.azure.ovomorphosis.services.XenoServices;
 
 public final class BuildHiveAction<E extends AbstractAlienEntity> implements Action<E, AiGoalType> {
 
@@ -122,6 +123,10 @@ public final class BuildHiveAction<E extends AbstractAlienEntity> implements Act
             mob.getHealth() <= 0 || hive == null || mob.getSurfaceNavigator() == null
                 || !(mob.level() instanceof ServerLevel level)
         ) {
+            return ActionOutcome.failed();
+        }
+
+        if (!XenoServices.COMMON_REGISTRY.canEntityGrief(level, mob)) {
             return ActionOutcome.failed();
         }
 

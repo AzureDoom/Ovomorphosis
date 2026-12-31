@@ -79,6 +79,8 @@ public final class AiKeys {
     /** Cooldown between carry-to-web actions. */
     public static final String CARRY_COOLDOWN = "carry_cooldown";
 
+    public static final String CARRY_FAILED_COOLDOWN = "carry_failed_cooldown";
+
     public static final String HOST_SEARCH_COOLDOWN = "host_search_cooldown";
 
     public static final String HOST_CAPTURE_PAUSE = "host_capture_pause";

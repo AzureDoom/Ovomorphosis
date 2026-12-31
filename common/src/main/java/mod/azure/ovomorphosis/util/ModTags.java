@@ -23,6 +23,11 @@ public record ModTags() {
         CommonMod.modResource("weak_blocks")
     );
 
+    public static final TagKey<Block> SEE_THROUGH = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("see_through")
+    );
+
     public static final TagKey<Block> HIVE_DIGGABLE = TagKey.create(
         Registries.BLOCK,
         CommonMod.modResource("hive_diggable")

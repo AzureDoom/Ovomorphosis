@@ -447,6 +447,7 @@
     "minecraft:stripped_warped_stem",
     "minecraft:crimson_hyphae",
     "minecraft:warped_hyphae",
+    "#ovomorphosis:see_through",
     {
       "id": "#pathogenesis:contaminated",
       "required": false
