@@ -1,6 +1,315 @@
 plugins {
-    // Required for NeoGradle
-    id "org.jetbrains.gradle.plugin.idea-ext" version "1.1.7"
-	id 'net.neoforged.moddev.legacyforge' version '2.0.141' apply(false)
-    id 'com.diffplug.spotless' version "8.7.0" apply(false)
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'com.diffplug.spotless' version "6.13.0"
+    id "com.hypherionmc.modutils.modpublisher" version "2.2.4"
+}
+
+group = mod_group_id
+
+base {
+    archivesName = "${mod_id}-forge-${mc_version}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+    withSourcesJar()
+}
+
+println "Java: ${System.getProperty('java.version')}, JVM: ${System.getProperty('java.vm.version')} (${System.getProperty('java.vendor')}), Arch: ${System.getProperty('os.arch')}"
+
+minecraft {
+    mappings channel: mappings_channel, version: mappings_version
+
+    runs {
+        configureEach {
+            workingDirectory project.file("run/${it.name}")
+
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+
+            arg '-torg.spongepowered.asm.launch.MixinTweaker'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {}
+        server {}
+    }
+}
+
+legacy {
+    fixClasspath = false
+}
+
+def copyResourcesToClasses = tasks.register('copyResourcesToClasses', Copy) {
+    dependsOn tasks.named('compileJava')
+    from tasks.named('processResources')
+    into sourceSets.main.java.destinationDirectory
+}
+tasks.named('classes') { dependsOn copyResourcesToClasses }
+
+repositories {
+    mavenLocal()
+    maven {
+        name = 'AzureDoom'
+        url = maven_url
+    }
+    maven {
+        name = 'Cursemaven'
+        url = 'https://www.cursemaven.com/'
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${mc_version}-${forge_version}"
+
+    implementation fg.deobf("mod.azure.azurelib:azurelib-forge-${mc_version}:${azurelib_version}")
+    implementation fg.deobf("com.azure.azurecortex:azurecortex-forge-${mc_version}:${azurecortex_version}")
+
+    compileOnly fg.deobf("curse.maven:galacticraft-legacy-564236:${galacticraft_file_id}")
+    compileOnly fg.deobf("curse.maven:dynamic-lights-227874:${dynamic_lights_file_id}")
+    compileOnly fg.deobf("curse.maven:albedo-275300:${albedo_file_id}")
+}
+
+processResources {
+    Map replaceProperties = [
+            mc_version        : mc_version,
+            forge_version     : forge_version,
+            mod_id            : mod_id,
+            mod_name          : mod_name,
+            mod_license       : mod_license,
+            mod_version       : project.version,
+            mod_author        : mod_author,
+            mod_credits       : mod_credits,
+            mod_description   : mod_description,
+            mod_url           : mod_url,
+            pack_format_number: pack_format_number,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['mcmod.info', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${mod_name}" }
+    }
+
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_name,
+                'Specification-Vendor'    : mod_author,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : mod_author,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                'Built-On-Minecraft'      : mc_version
+        ])
+    }
+
+    finalizedBy 'reobfJar'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+publishing {
+    repositories {
+        maven {
+            name = project.mod_id
+            url = project.maven_url
+            credentials(PasswordCredentials)
+            authentication {
+                basic(BasicAuthentication)
+            }
+        }
+    }
+    publications {
+        register('mavenJava', MavenPublication) {
+            artifactId = base.archivesName.get()
+            artifact jar
+            artifact sourcesJar
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+spotless {
+    java {
+        eclipse().configFile("$rootDir/eclipse-formatter.xml")
+        endWithNewline()
+        importOrder("", "java", group.toString(), "\\#")
+        indentWithSpaces(4)
+        removeUnusedImports()
+        trimTrailingWhitespace()
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn("spotlessApply")
+}
+
+def keysFile = rootProject.file('key.properties')
+def keys = new Properties()
+
+if (keysFile.exists()) {
+    keysFile.withInputStream { keys.load(it) }
+}
+
+def curseKey = keys.getProperty('curseKey')?.trim()
+def modrinthKey = keys.getProperty('modrinthKey')?.trim()
+def discordKey = keys.getProperty('discordKey')?.trim()
+def publishDryRun = project.hasProperty('dryRun')
+
+def requestedTasks = gradle.startParameter.taskNames.collect {
+    it.tokenize(':').last().toLowerCase()
+}
+
+def requireKey = { String taskName, String keyName, String key ->
+    if (!key && requestedTasks.any { it == taskName || it == 'publishmod' }) {
+        throw new GradleException("${taskName} requires ${keyName} in key.properties")
+    }
+}
+
+requireKey('publishcurseforge', 'curseKey', curseKey)
+requireKey('publishmodrinth', 'modrinthKey', modrinthKey)
+requireKey('publishdiscord', 'discordKey', discordKey)
+
+publisher {
+    apiKeys {
+        curseforge curseKey ?: ""
+        modrinth modrinthKey ?: ""
+    }
+
+    setDebug(publishDryRun)
+    setGameType("minecraft")
+
+    setCurseID(curseforge_id)
+    setModrinthID(modrinth_id)
+
+    setVersionType("release")
+    setChangelog(file("changelog.md").getText("UTF-8"))
+    setProjectVersion("${project.version}")
+
+    setGameVersions(mc_version)
+    setLoaders("forge")
+    setCurseEnvironment("both")
+
+    curseDepends {
+        required "azurelib", "azurecortex"
+        optional "techguns",
+                "vics-modern-warfare-mod",
+                "modern-warfare-cubed",
+                "flans-mod-5-5-2",
+                "galacticraft-legacy",
+                "advanced-rocketry",
+                "security-craft",
+                "malisisdoors",
+                "dynamic-lights",
+                "albedo",
+                "hardcore-darkness"
+    }
+
+    modrinthDepends {
+        required "azurelib", "azurecortex"
+        optional "galacticraft-legacy",
+                "security-craft",
+                "modern-warfare-cubed"
+    }
+
+    setArtifact(jar)
+    setJavaVersions([JavaVersion.VERSION_1_8])
+}
+
+def uploadLogs = [publishCurseforge: new StringBuffer(), publishModrinth: new StringBuffer()]
+
+uploadLogs.each { taskName, log ->
+    tasks.named(taskName) {
+        dependsOn 'build', 'reobfJar'
+        logging.addStandardOutputListener({ log.append(it) } as StandardOutputListener)
+        logging.addStandardErrorListener({ log.append(it) } as StandardOutputListener)
+    }
+}
+
+def publishDiscord = tasks.register('publishDiscord') {
+    group = 'publishing'
+    description = 'Announce the release on Discord'
+    mustRunAfter 'publishCurseforge', 'publishModrinth'
+
+    doLast {
+        def curseFile = uploadLogs.publishCurseforge =~ /with ID (\d+)/
+        def modrinthVersion = uploadLogs.publishModrinth =~ /as version ID (\w+)/
+
+        def cursePage = "https://www.curseforge.com/minecraft/mc-mods/${project_slug}/files"
+        def modrinthPage = "https://modrinth.com/mod/${project_slug}"
+        def curseLink = curseFile.find() ? "${cursePage}/${curseFile.group(1)}" : "${cursePage}/all?version=${mc_version}"
+        def modrinthLink = modrinthVersion.find() ? "${modrinthPage}/version/${modrinthVersion.group(1)}" : "${modrinthPage}/versions?g=${mc_version}"
+
+        def header = "# A new version of ${mod_name} has been released for Minecraft ${mc_version}!\n\n"
+        def suffix = "\n\n**Full changelog available on CurseForge and Modrinth below.**"
+        def body = new StringBuilder()
+
+        for (String line : file('changelog.md').getText('UTF-8').trim().readLines()) {
+            if (header.length() + body.length() + line.length() + 1 + suffix.length() > 2000) {
+                break
+            }
+            body.append(line).append('\n')
+        }
+
+        def payload = groovy.json.JsonOutput.toJson([
+                username  : "${mod_name} Update Bot".toString(),
+                avatar_url: discord_avatar_url,
+                embeds    : [
+                        [description: header + body.toString().trim() + suffix],
+                        [title: 'Download from CurseForge', url: curseLink.toString(), color: 0xF16436],
+                        [title: 'Download from Modrinth', url: modrinthLink.toString(), color: 0x1BD96A]
+                ]
+        ])
+
+        if (publishDryRun) {
+            logger.lifecycle("Discord dry run: ${groovy.json.JsonOutput.prettyPrint(payload)}")
+            return
+        }
+
+        def connection = (HttpURLConnection) new URL(discordKey).openConnection()
+        connection.requestMethod = 'POST'
+        connection.doOutput = true
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.setRequestProperty('Content-Type', 'application/json; charset=utf-8')
+        connection.setRequestProperty('User-Agent', "${mod_name}/${project.version}")
+        connection.outputStream.withCloseable { it.write(payload.getBytes('UTF-8')) }
+
+        def status = connection.responseCode
+        if (status < 200 || status >= 300) {
+            throw new GradleException("Discord returned ${status}: ${connection.errorStream?.getText('UTF-8')}")
+        }
+        logger.lifecycle('Posted the release to Discord')
+    }
+}
+
+tasks.named('publishMod') {
+    dependsOn publishDiscord
 }

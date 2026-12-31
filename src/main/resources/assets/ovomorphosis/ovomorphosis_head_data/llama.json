@@ -1,0 +1,27 @@
+{
+  "entities": [
+    "minecraft:llama"
+  ],
+  "size": [
+    8,
+    18,
+    6
+  ],
+  "position": [
+    -4,
+    15,
+    -12
+  ],
+  "pivot": [
+    0,
+    17,
+    -6
+  ],
+  "vertical_offset": "0.4",
+  "face_offset": "0.3",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 4,
+    "anchor": 14
+  }
+}

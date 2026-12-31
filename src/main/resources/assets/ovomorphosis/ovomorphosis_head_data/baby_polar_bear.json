@@ -1,0 +1,28 @@
+{
+  "entities": [
+    "minecraft:polar_bear"
+  ],
+  "baby": true,
+  "size": [
+    5.6,
+    5.6,
+    5.6
+  ],
+  "position": [
+    -2.8,
+    4.8,
+    -12
+  ],
+  "pivot": [
+    0,
+    8,
+    -9.6
+  ],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 2.4,
+    "anchor": 3.333
+  }
+}

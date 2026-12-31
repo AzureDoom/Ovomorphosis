@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:evocation_illager",
+    "minecraft:illusion_illager",
+    "minecraft:player",
+    "minecraft:witch",
+    "minecraft:villager",
+    "minecraft:vindication_illager",
+    "galacticraftcore:alien_villager",
+    "galacticraftcore:evolved_witch"
+  ]
+}

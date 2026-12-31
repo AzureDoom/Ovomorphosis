@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:husk",
+    "minecraft:zombie",
+    "minecraft:zombie_horse",
+    "minecraft:zombie_villager",
+    "minecraft:zombie_pigman",
+    "minecraft:skeleton",
+    "minecraft:skeleton_horse",
+    "minecraft:stray",
+    "minecraft:wither_skeleton",
+    "minecraft:wither",
+    "minecraft:giant",
+    "galacticraftcore:evolved_zombie",
+    "galacticraftcore:evolved_skeleton",
+    "galacticraftcore:evolved_skeleton_boss"
+  ]
+}

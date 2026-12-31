@@ -1,0 +1,28 @@
+{
+  "entities": [
+    "minecraft:horse",
+    "minecraft:skeleton_horse",
+    "minecraft:zombie_horse"
+  ],
+  "size": [
+    5.5,
+    5.5,
+    13.2
+  ],
+  "position": [
+    -2.75,
+    28.6,
+    -20.9
+  ],
+  "pivot": [
+    0,
+    22,
+    -13.2
+  ],
+  "vertical_offset": "0.05",
+  "face_offset": "0.95",
+  "wrap": {
+    "anchor": 3.4,
+    "pitch": 30
+  }
+}

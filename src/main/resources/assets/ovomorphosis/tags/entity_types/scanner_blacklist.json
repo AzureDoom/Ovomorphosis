@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "ovomorphosis:facehugger",
+    "ovomorphosis:chestburster",
+    "ovomorphosis:xenomorph",
+    "ovomorphosis:runner",
+    "#ovomorphosis:compat/xenomorph_types"
+  ]
+}

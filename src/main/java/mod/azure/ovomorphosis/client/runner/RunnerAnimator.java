@@ -1,0 +1,127 @@
+package mod.azure.ovomorphosis.client.runner;
+
+import com.google.common.collect.ImmutableMap;
+import mod.azure.azurelib.animation.AzAnimatorConfig;
+import mod.azure.azurelib.animation.controller.AzAnimationController;
+import mod.azure.azurelib.animation.controller.AzAnimationControllerContainer;
+import mod.azure.azurelib.animation.controller.keyframe.AzKeyframeCallbacks;
+import mod.azure.azurelib.animation.impl.AzEntityAnimator;
+import mod.azure.azurelib.animation.pose.AzPoseModifierRegistry;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.SoundCategory;
+
+import java.util.Locale;
+import java.util.Map;
+
+import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.client.StrideMatcher;
+import mod.azure.ovomorphosis.client.pose.SurfaceConformModifier;
+import mod.azure.ovomorphosis.client.pose.SurfaceConformSolver;
+import mod.azure.ovomorphosis.client.pose.SurfaceLimbModifier;
+import mod.azure.ovomorphosis.entities.runner.RunnerEntity;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
+import mod.azure.ovomorphosis.util.CommonStrings;
+
+public class RunnerAnimator extends AzEntityAnimator<RunnerEntity> {
+
+    private static final ResourceLocation ANIMATIONS = CommonMod.modResource(
+        "animations/entity/runner.animation.json"
+    );
+
+    private static final Map<String, StrideMatcher.Stride> STRIDES = ImmutableMap.of(
+        CommonStrings.WALK_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.055D, 2.5D),
+        CommonStrings.RUN_ANIMATION_NAME,
+        new StrideMatcher.Stride(0.23D, 2.25D),
+        "crawling",
+        new StrideMatcher.Stride(0.045D, 5.5D)
+    );
+
+    public RunnerAnimator() {
+        super(AzAnimatorConfig.defaultConfig());
+    }
+
+    @Override
+    public void registerControllers(AzAnimationControllerContainer<RunnerEntity> animationControllerContainer) {
+        animationControllerContainer.add(
+            AzAnimationController.builder(this, CommonStrings.BASE_CONTROLLER)
+                .setTransitionLength(5)
+                .setKeyframeCallbacks(
+                    AzKeyframeCallbacks.<RunnerEntity>builder()
+                        .setSoundKeyframeHandler(
+                            event -> {
+                                if (event.getKeyframeData().getSound().equals("footStep")) {
+                                    event.getAnimatable().world.playSound(
+                                        event.getAnimatable().posX,
+                                        event.getAnimatable().posY,
+                                        event.getAnimatable().posZ,
+                                        SoundRegistry.XENOMORPH_FOOTSTEP,
+                                        SoundCategory.HOSTILE,
+                                        0.5F,
+                                        1.0F,
+                                        true
+                                    );
+                                }
+                            }
+                        )
+                        .build()
+                )
+                .build()
+        );
+        animationControllerContainer.add(
+            AzAnimationController.builder(this, CommonStrings.ATTACK_CONTROLLER).build()
+        );
+        addUpdateHook(
+            new StrideMatcher<>(animationControllerContainer.getOrNull(CommonStrings.BASE_CONTROLLER), STRIDES)
+        );
+    }
+
+    @Override
+    protected void registerPoseModifiers(AzPoseModifierRegistry<RunnerEntity> modifiers) {
+        modifiers.add(
+            "tail_surface",
+            new SurfaceConformModifier<RunnerEntity>(
+                SurfaceConformSolver.Mode.WRAP,
+                6.0F,
+                1.0F,
+                "gTail1",
+                "gTail2",
+                "gTail3",
+                "gTail4",
+                "gTail5",
+                "gTail6",
+                "gTail7",
+                "gTail8"
+            ).onlyWhenClinging()
+        ).priority(50);
+
+        modifiers.add(
+            "body_surface",
+            new SurfaceConformModifier<RunnerEntity>(
+                SurfaceConformSolver.Mode.WRAP,
+                -8.0F,
+                2.5F,
+                "gStomach",
+                "gChest",
+                "gNeck",
+                "gHead"
+            ).onlyWhenClinging()
+        ).priority(50);
+
+        for (String side : new String[] { "Left", "Right" }) {
+            modifiers.add(
+                side.toLowerCase(Locale.ROOT) + "_arm_surface",
+                new SurfaceLimbModifier<RunnerEntity>("g" + side + "Bicep", "g" + side + "Forearm", "g" + side + "Hand")
+            ).priority(60);
+            modifiers.add(
+                side.toLowerCase(Locale.ROOT) + "_leg_surface",
+                new SurfaceLimbModifier<RunnerEntity>("g" + side + "Leg", "g" + side + "Shin", "g" + side + "Foot")
+            ).priority(60);
+        }
+    }
+
+    @Override
+    public ResourceLocation getAnimationLocation(RunnerEntity runner) {
+        return ANIMATIONS;
+    }
+}

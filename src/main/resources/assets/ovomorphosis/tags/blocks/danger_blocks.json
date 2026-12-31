@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:lava",
+    "minecraft:flowing_lava",
+    "minecraft:cactus",
+    "minecraft:magma",
+    "#ovomorphosis:fire_blocks"
+  ]
+}

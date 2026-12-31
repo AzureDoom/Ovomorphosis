@@ -1,9 +1,0 @@
-{
-  "replace": false,
-  "values": [
-    {
-      "id": "#pathogenesis:alien_organisms",
-      "required": false
-    }
-  ]
-}

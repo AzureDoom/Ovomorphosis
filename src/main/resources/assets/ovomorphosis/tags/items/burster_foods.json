@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:slime_ball",
+    "minecraft:leather",
+    "minecraft:rabbit_hide",
+    "minecraft:rabbit_foot",
+    "minecraft:sugar",
+    "minecraft:wheat",
+    "minecraft:chorus_fruit",
+    "minecraft:nether_wart",
+    "minecraft:beetroot_seeds",
+    "minecraft:melon_seeds",
+    "minecraft:pumpkin_seeds",
+    "minecraft:wheat_seeds",
+    "minecraft:pumpkin",
+    "minecraft:hay_block",
+    "minecraft:melon_block",
+    "minecraft:potion",
+    "minecraft:splash_potion",
+    "minecraft:lingering_potion",
+    "minecraft:egg"
+  ]
+}

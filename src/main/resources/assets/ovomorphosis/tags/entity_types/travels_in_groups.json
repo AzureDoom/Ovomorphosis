@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:villager",
+    "minecraft:vindication_illager",
+    "minecraft:evocation_illager",
+    "galacticraftcore:alien_villager"
+  ]
+}

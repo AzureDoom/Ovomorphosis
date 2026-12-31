@@ -1,0 +1,28 @@
+{
+  "entities": [
+    "minecraft:wolf"
+  ],
+  "baby": true,
+  "size": [
+    6,
+    6,
+    4
+  ],
+  "position": [
+    -3,
+    2.5,
+    -7
+  ],
+  "pivot": [
+    -1,
+    5.5,
+    -5
+  ],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 3,
+    "snout_depth": 3,
+    "anchor": 3.75
+  }
+}

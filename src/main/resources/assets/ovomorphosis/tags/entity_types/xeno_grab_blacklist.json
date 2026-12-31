@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:shulker",
+    "minecraft:ghast",
+    "minecraft:villager_golem",
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:armor_stand",
+    "galacticraftcore:evolved_skeleton_boss",
+    "galacticraftcore:creeper_boss",
+    "galacticraftcore:spider_queen",
+    "#ovomorphosis:compat/xenomorph_types"
+  ]
+}

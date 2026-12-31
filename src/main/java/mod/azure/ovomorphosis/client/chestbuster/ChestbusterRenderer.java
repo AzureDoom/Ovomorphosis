@@ -1,0 +1,34 @@
+package mod.azure.ovomorphosis.client.chestbuster;
+
+import mod.azure.azurelib.render.entity.AzEntityRenderer;
+import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.util.ResourceLocation;
+
+import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.client.layer.BloodLayer;
+import mod.azure.ovomorphosis.entities.chestburster.ChestbursterEntity;
+
+public class ChestbusterRenderer extends AzEntityRenderer<ChestbursterEntity> {
+
+    private static final ResourceLocation MODEL = CommonMod.modResource("geo/entity/chestburster.geo.json");
+
+    private static final ResourceLocation TEXTURE = CommonMod.modResource("textures/entity/chestburster.png");
+
+    public ChestbusterRenderer(RenderManager context) {
+        super(
+            AzEntityRendererConfig.<ChestbursterEntity>builder(MODEL, TEXTURE)
+                .setRenderEntry(contextPipeline -> {
+                    contextPipeline.animatable().updateAnimations();
+
+                    return contextPipeline;
+                })
+                .setAnimatorProvider(ChestbursterAnimator::new)
+                .addRenderLayer(new BloodLayer<>())
+                .setDeathMaxRotation(0F)
+                .setShadowRadius(0.3F)
+                .build(),
+            context
+        );
+    }
+}

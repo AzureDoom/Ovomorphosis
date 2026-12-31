@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "normal": [
+      {
+        "model": "ovomorphosis:shed_husk"
+      },
+      {
+        "model": "ovomorphosis:shed_husk",
+        "y": 90
+      },
+      {
+        "model": "ovomorphosis:shed_husk",
+        "y": 180
+      },
+      {
+        "model": "ovomorphosis:shed_husk",
+        "y": 270
+      }
+    ]
+  }
+}

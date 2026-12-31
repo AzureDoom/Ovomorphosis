@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ovomorphosis:item/xenomorph_spawn_egg"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ovomorphosis:item/runner_spawn_egg"
+  }
+}

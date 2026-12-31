@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "ovomorphosis:item/chestburster_spawn_egg"
-  }
-}
