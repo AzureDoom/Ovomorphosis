@@ -217,8 +217,7 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         var direction = horizontalDirection(mob, target);
 
         mob.setDeltaMovement(0, mob.getDeltaMovement().y, 0);
-        mob.getLookControl().setLookAt(target, 30f, 30f);
-        turnTowards(mob, direction, 25.0F);
+        mob.faceTarget(target, 25.0F);
 
         if (phaseAge >= launchTick) {
             launch(mob, target, direction);
@@ -238,7 +237,7 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         lungeSpeed = Mth.clamp(gap / estimateFlightTicks(mob, upward, rise), MIN_SPEED, MAX_SPEED);
 
         stopCrawling(mob);
-        turnTowards(mob, direction, 180.0F);
+        mob.faceTarget(target, 180.0F);
         fly(mob, upward, lungeSpeed);
 
         phase = Phase.AIRBORNE;
@@ -271,6 +270,7 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         var landed = mob.onGround() && flightTicks > 2;
 
         if (!struck && target != null) {
+            mob.faceTarget(target, 15.0F);
             var reach = landed ? LANDING_REACH : STRIKE_REACH;
 
             if (TargetingUtils.isInAttackRange(mob, target, reach) && MeleeHitResolver.tryStrike(mob, target, reach)) {
@@ -312,12 +312,5 @@ public final class LungeAction<E extends AbstractAlienEntity, G> implements Acti
         if (navigator != null) {
             navigator.release();
         }
-    }
-
-    private void turnTowards(E mob, Vec3 direction, float maxTurn) {
-        var yaw = (float) (Mth.atan2(direction.z, direction.x) * Mth.RAD_TO_DEG) - 90.0F;
-        var turned = Mth.approachDegrees(mob.getYRot(), yaw, maxTurn);
-        mob.setYRot(turned);
-        mob.yBodyRot = turned;
     }
 }

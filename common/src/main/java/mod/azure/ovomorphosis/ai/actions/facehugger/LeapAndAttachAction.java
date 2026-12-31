@@ -89,6 +89,8 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
             return ActionOutcome.failed(PlanFailureReason.FAILED_PRECONDITION);
         }
 
+        mob.faceTarget(target, 30.0F);
+
         if (
             mob.distanceToSqr(target) <= 0.15D * 0.15D
                 || mob.getBoundingBox()
@@ -179,7 +181,6 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
             }
 
             holdStill(mob);
-            faceTarget(mob, target);
 
             if (windUpTicks < 0) {
                 windUpTicks = 0;
@@ -190,6 +191,7 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
 
             if (++windUpTicks >= WIND_UP_TICKS) {
                 endWindUp(mob);
+                mob.faceTarget(target, 180.0F);
                 launch(mob, target);
             }
 
@@ -261,26 +263,6 @@ public final class LeapAndAttachAction<E extends FacehuggerEntity, G> implements
     private void holdStill(E mob) {
         if (!mob.isClinging()) {
             mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
-        }
-    }
-
-    private void faceTarget(E mob, LivingEntity target) {
-        var offset = target.position().subtract(mob.position());
-
-        if (offset.horizontalDistanceSqr() > 0.0001D) {
-            var yaw = (float) (Mth.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90.0F;
-            mob.setYRot(yaw);
-            mob.yBodyRot = yaw;
-            mob.yHeadRot = yaw;
-        }
-
-        if (mob.isClinging()) {
-            var normal = Vec3.atLowerCornerOf(mob.getAttachFace().getNormal());
-            var along = offset.subtract(normal.scale(offset.dot(normal)));
-
-            if (along.lengthSqr() > 0.01D) {
-                mob.setCrawlForward(along.normalize());
-            }
         }
     }
 

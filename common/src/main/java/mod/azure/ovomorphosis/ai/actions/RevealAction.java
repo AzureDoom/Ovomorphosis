@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -124,7 +123,7 @@ public final class RevealAction<E extends AbstractAlienEntity, G> implements Act
             return ActionOutcome.success();
         }
 
-        face(mob, target);
+        mob.faceTarget(target, 6.0F);
 
         if (age == HISS_TICK) {
             onUnfold.accept(mob);
@@ -157,20 +156,6 @@ public final class RevealAction<E extends AbstractAlienEntity, G> implements Act
     @Override
     public int priority() {
         return priority;
-    }
-
-    private void face(E mob, LivingEntity target) {
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
-
-        if (mob.isClinging()) {
-            return;
-        }
-
-        var yaw = (float) (Mth.atan2(target.getZ() - mob.getZ(), target.getX() - mob.getX()) * Mth.RAD_TO_DEG) - 90.0F;
-        var turned = Mth.approachDegrees(mob.getYRot(), yaw, 6.0F);
-        mob.setYRot(turned);
-        mob.yBodyRot = turned;
-        mob.yHeadRot = turned;
     }
 
     private static boolean hasCompany(AbstractAlienEntity mob, LivingEntity target) {
