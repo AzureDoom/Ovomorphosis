@@ -141,7 +141,7 @@ public class BreakToTargetAction<E extends AbstractAlienEntity> implements Actio
                 targetBlock = findObstructingBlock(mob, target);
             }
 
-            if (targetBlock != null) {
+            if (targetBlock != null && !level.getBlockState(targetBlock).is(ModTags.SEE_THROUGH)) {
                 var doorNearby = preferNearbyDoor(mob, level, targetBlock);
                 if (doorNearby != null) {
                     targetBlock = doorNearby;

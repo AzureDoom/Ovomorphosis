@@ -144,7 +144,7 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
         this.brainRuntime = new CortexRuntime<>(
             this,
-            new TargetSensor<>(targetSelector, 10, TargetSensor.lineOfSight()),
+            new TargetSensor<>(targetSelector, 4, TargetSensor.lineOfSight()),
             XenomorphTree.create()
         );
     }
@@ -567,8 +567,13 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
 
     @Override
     public void answerCall(LivingEntity target) {
-        if (getHuntTarget() == null && TargetingUtils.validTarget(this).test(target)) {
-            brainRuntime.getBlackboard().set(CommonBlackboardKeys.TARGET, target);
+        var blackboard = brainRuntime.getBlackboard();
+
+        if (
+            getHuntTarget() == null && TargetingUtils.validTarget(this).test(target)
+                && XenomorphHostileTargetSelector.isWorthHunting(this, blackboard, target)
+        ) {
+            blackboard.set(CommonBlackboardKeys.TARGET, target);
         }
     }
 
@@ -656,7 +661,8 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         var hive =
             OvomorphosisSavedData.getOrCreateHive(
                 level,
-                blockPosition()
+                blockPosition(),
+                this
             );
 
         bindToHive(hive);

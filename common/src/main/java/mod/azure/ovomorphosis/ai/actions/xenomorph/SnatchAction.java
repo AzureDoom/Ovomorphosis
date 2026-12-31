@@ -185,7 +185,9 @@ public final class SnatchAction<E extends AbstractAlienEntity, G> implements Act
             return ActionOutcome.failed();
         }
 
-        if (TargetingUtils.isInAttackRange(mob, victim, 1.0D)) {
+        if (
+            TargetingUtils.isInAttackRange(mob, victim, 1.0D) && TargetingUtils.hasMeleeLineOfSight(mob, victim)
+        ) {
             return grab(mob);
         }
 

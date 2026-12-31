@@ -131,6 +131,22 @@ public class OvomorphosisConfig {
 
     @Configurable
     @Configurable.Synchronized
+    public boolean nestBeforeHunting = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean aliensSeeThroughGlass = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 1024)
+    public int maxInfectionChunks = 64;
+
+    @Configurable
+    public boolean hiveDiagnostics = false;
+
+    @Configurable
+    @Configurable.Synchronized
     @Configurable.Range(min = 0, max = 256)
     public int gunfireRange = 96;
 

@@ -14,6 +14,7 @@ import net.minecraft.world.level.LightLayer;
 
 import java.util.Optional;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.actions.RecoverAction;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
@@ -25,6 +26,7 @@ import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.ai.util.TargetClassifier;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
+import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ModTags;
 
 /**
@@ -149,6 +151,8 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
     private static final float NEST_SCORE = 70f;
 
+    private static final float FOUNDING_SCORE = 130f;
+
     private static final float BREACH_SCORE = 70f;
 
     private static final float TUNNEL_SCORE = 50f;
@@ -226,7 +230,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
         var memory = blackboard.get(AiKeys.HIVE_MEMORY);
         if (memory != null) {
-            var centerRepaired = memory.recomputeNeedsIfDue(mob.level(), tick);
+            var centerRepaired = memory.recomputeNeedsIfDue(mob.level(), tick, mob);
             if (centerRepaired && mob.level() instanceof ServerLevel serverLevel) {
                 OvomorphosisSavedData.markHiveDirty(serverLevel);
             }
@@ -535,12 +539,23 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         var nearestBreach = memory != null
             ? memory.findNearestPendingBreach(mob.level(), mob.blockPosition(), BREACH_AWARENESS_RANGE)
             : Optional.<BlockPos>empty();
-        var hiveScore = hasTarget
+        var canBuild = mob.level() instanceof ServerLevel buildLevel
+            && XenoServices.COMMON_REGISTRY.canEntityGrief(buildLevel, mob);
+        var hiveScore = hasTarget || !canBuild
             ? 0f
             : scoreHive(mob, memory, cooldowns, nearestBreach.isPresent(), tick) - gfc.getPenalty(
                 AiGoalType.EXPAND_HIVE,
                 tick
             );
+
+        if (hiveScore >= NEST_SCORE && !criticalHealth && !memory.isDomeComplete()) {
+            seekDarknessScore = 0f;
+            lightsScore = 0f;
+
+            if (CommonMod.getConfig().nestBeforeHunting && memory.isFounding(tick)) {
+                hiveScore = FOUNDING_SCORE;
+            }
+        }
 
         var captureScore = criticalHealth || recovering || fireDangerActive || isUnderAttack(mob)
             ? 0f
