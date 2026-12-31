@@ -8,7 +8,6 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -98,7 +97,7 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
 
         if (mob.distanceToSqr(target) <= stopDistanceSqr && TargetingUtils.hasMeleeLineOfSight(mob, target)) {
             navigator.stop();
-            faceTarget(mob, target);
+            mob.faceTarget(target, 30.0F);
             return ActionOutcome.success();
         }
 
@@ -171,7 +170,7 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
     }
 
     private void closeIn(E mob, LivingEntity target) {
-        faceTarget(mob, target);
+        mob.faceTarget(target, 30.0F);
 
         if (mob.isClinging() || !mob.onGround() || !TargetingUtils.hasMeleeLineOfSight(mob, target)) {
             return;
@@ -278,14 +277,5 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
                 blocker.push(push.x, 0.05D, push.z);
             }
         }
-    }
-
-    private void faceTarget(E mob, LivingEntity target) {
-        var yaw = (float) (Mth.atan2(target.getZ() - mob.getZ(), target.getX() - mob.getX()) * Mth.RAD_TO_DEG)
-            - 90.0F;
-        mob.setYRot(yaw);
-        mob.yBodyRot = yaw;
-        mob.yHeadRot = yaw;
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
     }
 }

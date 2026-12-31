@@ -9,6 +9,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -79,6 +81,9 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     private static final EntityDataAccessor<Float> DATA_CRAWL_FORWARD_Z =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
 
+    private static final EntityDataAccessor<Boolean> DATA_FACING_TARGET =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
+
     protected static final EntityDataAccessor<Float> FIRE_TOLERANCE_NBT =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
 
@@ -108,6 +113,10 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     private static final double HOME_RANGE_SQR = 24.0D * 24.0D;
 
+    private static final int FACING_TICKS = 10;
+
+    private int facingTicks;
+
     private long gunfireUntil;
 
     private @Nullable UUID escapee;
@@ -134,6 +143,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
         builder.define(DATA_CLINGING, false);
         builder.define(DATA_HIDING, false);
+        builder.define(DATA_FACING_TARGET, false);
         builder.define(DATA_COMPACT, false);
         builder.define(DATA_ATTACH_FACE, Direction.DOWN);
         builder.define(DATA_CRAWL_FORWARD_X, 0.0F);
@@ -330,6 +340,50 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         }
     }
 
+    public boolean isFacingTarget() {
+        return entityData.get(DATA_FACING_TARGET);
+    }
+
+    public void faceTarget(LivingEntity target, float maxTurn) {
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        this.facePoint(target.position(), maxTurn);
+    }
+
+    public void facePoint(Vec3 point, float maxTurn) {
+        var offset = point.subtract(this.position());
+
+        if (offset.horizontalDistanceSqr() > 1.0E-4D) {
+            var wanted = (float) (Mth.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90.0F;
+            var yaw = Mth.approachDegrees(this.getYRot(), wanted, maxTurn);
+            this.setYRot(yaw);
+            this.yBodyRot = yaw;
+            this.yHeadRot = yaw;
+        }
+
+        if (this.isClinging()) {
+            var normal = Vec3.atLowerCornerOf(this.getAttachFace().getUnitVec3i());
+            var along = offset.subtract(normal.scale(offset.dot(normal)));
+
+            if (along.lengthSqr() > 0.01D) {
+                this.setCrawlForward(along.normalize());
+            }
+        }
+
+        facingTicks = FACING_TICKS;
+        entityData.set(DATA_FACING_TARGET, true);
+    }
+
+    private void tickFacing() {
+        if (facingTicks > 0 && --facingTicks == 0) {
+            entityData.set(DATA_FACING_TARGET, false);
+        }
+    }
+
+    @Override
+    protected @NonNull BodyRotationControl createBodyControl() {
+        return new AlienBodyControl(this);
+    }
+
     public void setClinging(boolean clinging, Direction attach) {
         entityData.set(DATA_CLINGING, clinging);
         entityData.set(DATA_ATTACH_FACE, attach);
@@ -446,6 +500,8 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         }
 
         if (!this.level().isClientSide()) {
+            tickFacing();
+
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }

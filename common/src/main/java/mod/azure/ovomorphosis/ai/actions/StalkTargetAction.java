@@ -87,7 +87,7 @@ public final class StalkTargetAction<E extends AbstractAlienEntity, G> implement
 
         if (spot == null) {
             navigator.stop();
-            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            mob.faceTarget(target, 15.0F);
             return ActionOutcome.running();
         }
 

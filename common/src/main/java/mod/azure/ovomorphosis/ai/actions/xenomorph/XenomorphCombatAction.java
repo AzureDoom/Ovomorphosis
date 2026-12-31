@@ -99,7 +99,10 @@ public final class XenomorphCombatAction<E extends Mob, G> implements Action<E, 
         if (target == null || !target.isAlive())
             return ActionOutcome.failed(PlanFailureReason.FAILED_TARGET_LOST);
 
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (mob instanceof AbstractAlienEntity alien) {
+            alien.faceTarget(target, 30.0F);
+        }
+
         phaseAge++;
 
         return switch (phase) {

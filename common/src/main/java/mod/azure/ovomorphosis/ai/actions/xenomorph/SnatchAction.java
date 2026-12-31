@@ -233,6 +233,8 @@ public final class SnatchAction<E extends AbstractAlienEntity, G> implements Act
             return ActionOutcome.failed();
         }
 
+        mob.faceTarget(victim, 30.0F);
+
         var offset = victim.position().subtract(mob.position());
         mob.setDeltaMovement(
             Math.max(-DROP_STEER, Math.min(DROP_STEER, offset.x)),
@@ -244,6 +246,8 @@ public final class SnatchAction<E extends AbstractAlienEntity, G> implements Act
 
     private ActionOutcome<G> grab(E mob) {
         mob.getSurfaceNavigator().stop();
+
+        mob.faceTarget(victim, 180.0F);
 
         if (!isSnatchable(victim) || !victim.startRiding(mob, true, true)) {
             return ActionOutcome.failed();

@@ -70,7 +70,9 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
             return ActionOutcome.failed(PlanFailureReason.FAILED_TARGET_LOST);
         }
 
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (mob instanceof AbstractAlienEntity alien) {
+            alien.faceTarget(target, 30.0F);
+        }
 
         var offFloor = mob instanceof AbstractAlienEntity alien && alien.isOffFloor();
         var dangerMove = offFloor
@@ -105,7 +107,6 @@ public final class TimedAttackAction<E extends Mob, G> implements Action<E, G> {
 
         if (age >= totalTicks) {
             cooldowns.set(cooldownKey, cooldownTicks);
-            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
             return ActionOutcome.success();
         }
 

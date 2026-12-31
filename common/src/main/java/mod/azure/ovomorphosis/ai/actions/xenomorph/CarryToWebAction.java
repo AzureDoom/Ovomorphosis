@@ -181,6 +181,10 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
             return ActionOutcome.failed();
         }
 
+        if (victim.getVehicle() != mob) {
+            mob.faceTarget(victim, 180.0F);
+        }
+
         victim.startRiding(mob, true, true);
 
         var webVec = Vec3.atBottomCenterOf(destination);

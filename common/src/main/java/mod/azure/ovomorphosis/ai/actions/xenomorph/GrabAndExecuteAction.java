@@ -91,6 +91,7 @@ public final class GrabAndExecuteAction<E extends XenomorphEntity, G> implements
                 return ActionOutcome.failed(PlanFailureReason.FAILED_BLOCKED);
             }
 
+            mob.faceTarget(target, 180.0F);
             target.startRiding(mob, true, true);
             target.setSpeed(0.0f);
             grabbed = true;
