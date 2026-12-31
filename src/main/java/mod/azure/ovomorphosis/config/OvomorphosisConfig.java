@@ -337,7 +337,7 @@ public class OvomorphosisConfig {
         public String[] blacklistedMods = { "srparasites", "avp", "iceandfire", "mowziesmobs", "lycanitesmobs" };
 
         @Config.Comment("Aliens also never attack mobs from the blacklisted mods")
-        public boolean ignoreBlacklistedMods = true;
+        public boolean ignoreBlacklistedMods = false;
 
         @Config.Comment("Alert aliens when Techguns weapons are fired")
         public boolean enableTechgunsGunfire = true;
