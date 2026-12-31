@@ -70,11 +70,22 @@ repositories {
     }
 }
 
+configurations {
+    containedDeps {
+        transitive = false
+    }
+}
+
+def cortexArtifact = "azurecortex-forge-${mc_version}"
+def cortexJarName = "${cortexArtifact}-${azurecortex_version}.jar"
+def cortexCoordinates = "com.azure.azurecortex:${cortexArtifact}:${azurecortex_version}"
+
 dependencies {
     minecraft "net.minecraftforge:forge:${mc_version}-${forge_version}"
 
     implementation fg.deobf("mod.azure.azurelib:azurelib-forge-${mc_version}:${azurelib_version}")
-    implementation fg.deobf("com.azure.azurecortex:azurecortex-forge-${mc_version}:${azurecortex_version}")
+    implementation fg.deobf(cortexCoordinates)
+    containedDeps cortexCoordinates
 
     compileOnly fg.deobf("curse.maven:galacticraft-legacy-564236:${galacticraft_file_id}")
     compileOnly fg.deobf("curse.maven:dynamic-lights-227874:${dynamic_lights_file_id}")
@@ -102,6 +113,16 @@ processResources {
     }
 }
 
+def containedDepsMeta = tasks.register('containedDepsMeta') {
+    def metaFile = layout.buildDirectory.file("containedDeps/${cortexJarName}.meta")
+    inputs.property 'coordinates', cortexCoordinates
+    outputs.file metaFile
+
+    doLast {
+        metaFile.get().asFile.text = "Manifest-Version: 1.0\nMaven-Artifact: ${cortexCoordinates}\n\n"
+    }
+}
+
 jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
@@ -109,8 +130,18 @@ jar {
         rename { "${it}_${mod_name}" }
     }
 
+    from(configurations.containedDeps) {
+        into 'META-INF/libraries'
+        rename { cortexJarName }
+    }
+
+    from(containedDepsMeta) {
+        into 'META-INF/libraries'
+    }
+
     manifest {
         attributes([
+                'ContainedDeps'           : cortexJarName,
                 'Specification-Title'     : mod_name,
                 'Specification-Vendor'    : mod_author,
                 'Specification-Version'   : '1',
@@ -218,7 +249,8 @@ publisher {
     setCurseEnvironment("both")
 
     curseDepends {
-        required "azurelib", "azurecortex"
+        required "azurelib"
+        embedded "azurecortex"
         optional "techguns",
                 "vics-modern-warfare-mod",
                 "modern-warfare-cubed",
@@ -233,7 +265,7 @@ publisher {
     }
 
     modrinthDepends {
-        required "azurelib", "azurecortex"
+        required "azurelib"
         optional "galacticraft-legacy",
                 "security-craft",
                 "modern-warfare-cubed"
