@@ -1,0 +1,8 @@
+{
+  "entities": ["mca:male_villager", "mca:male_zombie_villager"],
+  "size": [8, 7.2, 8],
+  "position": [-4.0, 21.6, -4.0],
+  "pivot": [0, 21.6, 0],
+  "vertical_offset": "-size_y * 0.583",
+  "face_offset": "size_z * 0.6"
+}
