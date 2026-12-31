@@ -24,6 +24,7 @@
     "WolfFacehuggerReactionMixin"
   ],
   "client": [
+    "client.EntityRenderDispatcherMixin",
     "client.HeldItemRendererMixin",
     "client.LivingEntityRendererMixin",
     "client.MouseHandlerMixin",

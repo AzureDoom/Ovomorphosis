@@ -15,6 +15,8 @@ public final class InfectionState {
 
     public int burstRetryDelay;
 
+    public int burstTicks;
+
     public boolean hasBurst;
 
     public BlockPos lastKnownPos;
