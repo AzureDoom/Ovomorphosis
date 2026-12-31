@@ -8,15 +8,18 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ModTags;
 
 public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implements Action<E, G> {
@@ -34,6 +37,12 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
     private static final double GOAL_RADIUS = 1.0D;
 
     private static final double BREAK_RANGE_SQR = 16.0D * 16.0D;
+
+    private static final double WINDOW_RANGE_SQR = 16.0D * 16.0D;
+
+    private static final int WINDOW_CHECK_TICKS = 10;
+
+    private static final int WINDOW_GIVE_UP_TICKS = 100;
 
     private static final double MIN_DETOUR_NODES = 8.0D;
 
@@ -59,6 +68,10 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
 
     private int lastRemaining;
 
+    private int windowCooldown;
+
+    private BlockPos window;
+
     public MoveToTargetAction(double stopDistance, double speed, int priority) {
         this.stopDistanceSqr = stopDistance * stopDistance;
         this.speed = speed;
@@ -76,6 +89,8 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
         detourCheckCooldown = 0;
         closestDistance = Double.MAX_VALUE;
         lastRemaining = 0;
+        windowCooldown = 0;
+        window = null;
     }
 
     @Override
@@ -99,6 +114,12 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
             navigator.stop();
             mob.faceTarget(target, 30.0F);
             return ActionOutcome.success();
+        }
+
+        updateWindow(mob, target);
+
+        if (window != null) {
+            return smashThrough(mob, blackboard, target, navigator);
         }
 
         switch (navigator.moveTo(target.blockPosition(), GOAL_RADIUS, speed)) {
@@ -167,6 +188,78 @@ public final class MoveToTargetAction<E extends AbstractAlienEntity, G> implemen
     @Override
     public int priority() {
         return priority;
+    }
+
+    private void updateWindow(E mob, LivingEntity target) {
+        if (windowCooldown > 0) {
+            windowCooldown--;
+            return;
+        }
+
+        windowCooldown = WINDOW_CHECK_TICKS;
+        window = null;
+
+        if (
+            !CommonMod.getConfig().aliensSeeThroughGlass || mob.distanceToSqr(target) > WINDOW_RANGE_SQR
+                || !(mob.level() instanceof ServerLevel level)
+                || !XenoServices.COMMON_REGISTRY.canEntityGrief(level, mob)
+        ) {
+            return;
+        }
+
+        var glass = TargetingUtils.findGlassBetween(mob, target);
+
+        if (glass == null) {
+            return;
+        }
+
+        var state = level.getBlockState(glass);
+        var hardness = state.getDestroySpeed(level, glass);
+
+        if (state.is(ModTags.WEAK_BLOCKS) && hardness >= 0.0F && hardness <= 50.0F) {
+            window = glass;
+        }
+    }
+
+    private ActionOutcome<G> smashThrough(
+        E mob,
+        Blackboard blackboard,
+        LivingEntity target,
+        SurfaceNavigator navigator
+    ) {
+        var reach = mob.getBbWidth() * 0.5D + 2.0D;
+
+        if (Vec3.atCenterOf(window).distanceToSqr(mob.getX(), mob.getY(0.5D), mob.getZ()) <= reach * reach) {
+            blackboard.set(AiKeys.BREAK_TO_TARGET_SCAN, window);
+            blackboard.set(AiKeys.BREAK_TO_TARGET_TRIGGER, Boolean.TRUE);
+            return ActionOutcome.success();
+        }
+
+        var progress = navigator.moveTo(inFrontOf(mob, window), GOAL_RADIUS, speed);
+        trackProgress(mob, target, navigator);
+
+        if (progress != SurfaceNavigator.Result.MOVING || noProgressTicks >= SOFT_NO_PROGRESS_TICKS) {
+            window = null;
+            windowCooldown = WINDOW_GIVE_UP_TICKS;
+            noProgressTicks = 0;
+        }
+
+        return ActionOutcome.running();
+    }
+
+    private static BlockPos inFrontOf(AbstractAlienEntity mob, BlockPos window) {
+        var offset = mob.getEyePosition().subtract(Vec3.atCenterOf(window));
+        var x = Math.abs(offset.x);
+        var y = Math.abs(offset.y);
+        var z = Math.abs(offset.z);
+
+        if (y > x && y > z) {
+            return window.offset(0, (int) Math.signum(offset.y), 0);
+        }
+
+        return x >= z
+            ? window.offset((int) Math.signum(offset.x), 0, 0)
+            : window.offset(0, 0, (int) Math.signum(offset.z));
     }
 
     private void closeIn(E mob, LivingEntity target) {

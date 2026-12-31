@@ -6,9 +6,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -20,6 +22,7 @@ import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.hive.HiveBuilder;
 import mod.azure.ovomorphosis.ai.hive.HivePlanner;
 import mod.azure.ovomorphosis.ai.hive.HiveSection;
+import mod.azure.ovomorphosis.ai.hive.HiveTerrain;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
 import mod.azure.ovomorphosis.ai.hive.LossMemory;
 import mod.azure.ovomorphosis.entities.chestburster.ChestbursterEntity;
@@ -30,6 +33,7 @@ import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.infection.EggmorphTracker;
 import mod.azure.ovomorphosis.infection.InfectionManager;
 import mod.azure.ovomorphosis.registry.BlockRegistry;
+import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.MobUtils;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -144,6 +148,11 @@ public final class HiveMemory {
         return !domeComplete
             || !availableSections().isEmpty()
             || gameTime >= nextPlanTime && countSections(HiveSection.Kind.TUNNEL) < HivePlanner.MAX_TUNNELS;
+    }
+
+    public boolean isFounding(long gameTime) {
+        return !domeComplete && hasRoomForStructure()
+            && (gameTime >= nextPlanTime || !availableSections().isEmpty());
     }
 
     public @Nullable HiveBuilder claimBuilder(ServerLevel level, BlockPos worker, RandomSource random) {
@@ -292,19 +301,60 @@ public final class HiveMemory {
      * @return {@code true} if at least one new vent block was found and registered
      */
     public boolean syncVentBlocksNear(Level level, BlockPos origin, int radius) {
-        var mutable = new BlockPos.MutableBlockPos();
         var verticalRadius = Math.min(radius, 6);
+        var from = origin.offset(-radius, -verticalRadius, -radius);
+        var to = origin.offset(radius, verticalRadius, radius);
         var foundAny = false;
 
-        for (var x = -radius; x <= radius; x++) {
-            for (var z = -radius; z <= radius; z++) {
-                for (var y = -verticalRadius; y <= verticalRadius; y++) {
-                    mutable.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+        for (var chunkX = from.getX() >> 4; chunkX <= to.getX() >> 4; chunkX++) {
+            for (var chunkZ = from.getZ() >> 4; chunkZ <= to.getZ() >> 4; chunkZ++) {
+                var chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
 
-                    if (ventNodes.containsKey(mutable))
-                        continue;
+                if (chunk == null) {
+                    continue;
+                }
 
-                    if (level.getBlockState(mutable).is(ModTags.VENT_BLOCKS)) {
+                for (var sectionY = from.getY() >> 4; sectionY <= to.getY() >> 4; sectionY++) {
+                    foundAny |= syncVentSection(chunk, chunkX, sectionY, chunkZ, from, to);
+                }
+            }
+        }
+
+        return foundAny;
+    }
+
+    private boolean syncVentSection(
+        LevelChunk chunk,
+        int chunkX,
+        int sectionY,
+        int chunkZ,
+        BlockPos from,
+        BlockPos to
+    ) {
+        var index = chunk.getSectionIndexFromSectionY(sectionY);
+
+        if (index < 0 || index >= chunk.getSections().length) {
+            return false;
+        }
+
+        var section = chunk.getSections()[index];
+
+        if (section.hasOnlyAir() || !section.maybeHas(state -> state.is(ModTags.VENT_BLOCKS))) {
+            return false;
+        }
+
+        var mutable = new BlockPos.MutableBlockPos();
+        var foundAny = false;
+
+        for (var x = Math.max(from.getX(), chunkX << 4); x <= Math.min(to.getX(), (chunkX << 4) + 15); x++) {
+            for (var z = Math.max(from.getZ(), chunkZ << 4); z <= Math.min(to.getZ(), (chunkZ << 4) + 15); z++) {
+                for (
+                    var y = Math.max(from.getY(), sectionY << 4); y <= Math.min(to.getY(), (sectionY << 4) + 15); y++
+                ) {
+                    if (
+                        section.getBlockState(x & 15, y & 15, z & 15).is(ModTags.VENT_BLOCKS)
+                            && ventNodes.size() < MAX_VENT_ENTRIES && !ventNodes.containsKey(mutable.set(x, y, z))
+                    ) {
                         registerVentBlock(mutable);
                         foundAny = true;
                     }
@@ -384,7 +434,10 @@ public final class HiveMemory {
      * {@link HiveVentNode#linkedExits()} list.
      */
     public void evictStaleVentBlocks(Level level) {
-        var removedAny = ventNodes.keySet().removeIf(pos -> !level.getBlockState(pos).is(ModTags.VENT_BLOCKS));
+        var removedAny = ventNodes.keySet()
+            .removeIf(
+                pos -> level.isLoaded(pos) && !level.getBlockState(pos).is(ModTags.VENT_BLOCKS)
+            );
         if (removedAny) {
             relinkAllVentClusters();
         }
@@ -425,18 +478,17 @@ public final class HiveMemory {
 
             if (node.blocked() || node.linkedExits().isEmpty())
                 continue;
-            if (!level.getBlockState(entrance).is(ModTags.VENT_BLOCKS))
-                continue;
-
             var distToEntrance = Math.sqrt(from.distSqr(entrance));
             if (distToEntrance >= bestTotal || distToEntrance > MAX_VENT_DETOUR)
+                continue;
+            if (!isStandingVent(level, entrance))
                 continue;
 
             for (var exit : node.linkedExits()) {
                 var exitNode = ventNodes.get(exit);
                 if (exitNode == null || exitNode.blocked())
                     continue;
-                if (!level.getBlockState(exit).is(ModTags.VENT_BLOCKS))
+                if (!isStandingVent(level, exit))
                     continue;
 
                 var remaining = Math.sqrt(exit.distSqr(to));
@@ -454,6 +506,10 @@ public final class HiveMemory {
         }
 
         return bestEntrance == null ? Optional.empty() : Optional.of(new VentRoute(bestEntrance, bestExit));
+    }
+
+    private static boolean isStandingVent(Level level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).is(ModTags.VENT_BLOCKS);
     }
 
     public List<BlockPos> getVentExits(BlockPos vent) {
@@ -541,8 +597,7 @@ public final class HiveMemory {
      * (typically the claiming mob's own position) is checked first and returned as-is if it already qualifies, since
      * that's the common case; otherwise this searches outward in expanding cubes up to {@link #CENTER_SEARCH_RADIUS}
      * for the closest qualifying position. If nothing in range qualifies (e.g. the whole area is solid bedrock), falls
-     * back to {@code preferred} itself rather than failing outright — {@link #ensureCenterClear} still guarantees that
-     * fallback isn't left solid.
+     * back to {@code preferred} itself rather than failing outright.
      *
      * @param level     the level to check block state against
      * @param preferred the candidate center to prefer
@@ -596,14 +651,11 @@ public final class HiveMemory {
         return true;
     }
 
-    /**
-     * Forces the block at {@code center} itself to air, guaranteeing a freshly claimed dome center is never left
-     * embedded inside a solid block. Every system that treats {@link #getDomeCenter()} as a destination — wandering
-     * back to the hive, tunnel-direction math, breach/light scans — assumes that exact position is standable/enterable,
-     * not just "somewhere in open space nearby".
-     */
-    public static void ensureCenterClear(Level level, BlockPos center) {
-        if (!level.getBlockState(center).isAir()) {
+    public static void ensureCenterClear(ServerLevel level, BlockPos center, Entity worker) {
+        if (
+            !HiveTerrain.isOpen(level, center) && HiveTerrain.isDiggable(level, center)
+                && XenoServices.COMMON_REGISTRY.canEntityGrief(level, worker)
+        ) {
             level.setBlockAndUpdate(center, Blocks.CAVE_AIR.defaultBlockState());
         }
     }
@@ -685,7 +737,13 @@ public final class HiveMemory {
 
     private int hiveLightLevel = 0;
 
-    private long needsRecomputedAtTick = Long.MIN_VALUE;
+    private static final long NEVER_COUNTED = Long.MIN_VALUE;
+
+    private static final int DIAGNOSTICS_INTERVAL_TICKS = 1200;
+
+    private long needsRecomputedAtTick = NEVER_COUNTED;
+
+    private long nextDiagnosticsTick;
 
     /** A single recorded incursion — used to detect repeated attacks on the hive rather than one-off skirmishes. */
     public record ThreatRecord(
@@ -742,14 +800,19 @@ public final class HiveMemory {
      * @return {@code true} if the dome center was moved/re-cleared this call — the caller should mark the owning save
      *         data dirty so the repaired position actually persists
      */
-    public boolean recomputeNeedsIfDue(Level level, long currentTick) {
+    public boolean recomputeNeedsIfDue(Level level, long currentTick, Entity worker) {
         if (domeCenter == null)
             return false;
-        if (currentTick - needsRecomputedAtTick < NEEDS_RECOMPUTE_INTERVAL_TICKS)
+
+        var counted = needsRecomputedAtTick != NEVER_COUNTED;
+        var age = counted ? currentTick - needsRecomputedAtTick : -1L;
+
+        if (counted && age >= 0L && age < NEEDS_RECOMPUTE_INTERVAL_TICKS)
             return false;
+
         needsRecomputedAtTick = currentTick;
 
-        var centerRepaired = revalidateDomeCenterIfNeeded(level);
+        var centerRepaired = revalidateDomeCenterIfNeeded(level, worker);
 
         var aabb = AABB.ofSize(
             Vec3.atCenterOf(domeCenter),
@@ -765,8 +828,32 @@ public final class HiveMemory {
         hiveLightLevel = computeHiveLightLevel(level);
 
         evictStaleThreats(currentTick);
+        logDiagnostics(currentTick, age);
 
         return centerRepaired;
+    }
+
+    private void logDiagnostics(long currentTick, long previousCensusAge) {
+        if (!CommonMod.getConfig().hiveDiagnostics || currentTick < nextDiagnosticsTick) {
+            return;
+        }
+
+        nextDiagnosticsTick = currentTick + DIAGNOSTICS_INTERVAL_TICKS;
+        CommonMod.LOGGER.info(
+            "Hive {} at {}: previous census {} ticks ago, {} xenomorphs, {} eggs, {} restrained hosts, {} resin blocks, "
+                + "{} sections to build, {} vents, {} breaches, nest {}",
+            hiveId,
+            domeCenter,
+            previousCensusAge,
+            xenoCount,
+            ovomorphCount,
+            restrainedHostCount,
+            structureBlockCount,
+            availableSections().size(),
+            ventNodes.size(),
+            pendingBreaches.size(),
+            domeComplete ? "founded" : "not founded"
+        );
     }
 
     /**
@@ -779,12 +866,18 @@ public final class HiveMemory {
      *
      * @return {@code true} if the center was actually moved/re-cleared
      */
-    private boolean revalidateDomeCenterIfNeeded(Level level) {
+    private boolean revalidateDomeCenterIfNeeded(Level level, Entity worker) {
         if (domeCenter == null || !sections.isEmpty() || isOpenEnoughForCenter(level, domeCenter))
             return false;
 
+        if (
+            !(level instanceof ServerLevel serverLevel)
+                || !XenoServices.COMMON_REGISTRY.canEntityGrief(serverLevel, worker)
+        )
+            return false;
+
         var repaired = resolveOpenCenter(level, domeCenter);
-        ensureCenterClear(level, repaired);
+        ensureCenterClear(serverLevel, repaired, worker);
         domeCenter = repaired;
         return true;
     }
@@ -1068,7 +1161,7 @@ public final class HiveMemory {
         for (var pos : ownedWebCrosses) {
             var distSqr = origin.distSqr(pos);
 
-            if (distSqr > maxRangeSqr)
+            if (distSqr > maxRangeSqr || !level.isLoaded(pos))
                 continue;
 
             if (
@@ -1104,7 +1197,7 @@ public final class HiveMemory {
         for (var pos : ownedWebCrosses) {
             var distSqr = origin.distSqr(pos);
 
-            if (distSqr > maxRangeSqr)
+            if (distSqr > maxRangeSqr || !level.isLoaded(pos))
                 continue;
 
             if (
@@ -1133,8 +1226,7 @@ public final class HiveMemory {
 
     public void evictStaleOwnedWebCrosses(Level level) {
         ownedWebCrosses.removeIf(
-            pos -> !level.getBlockState(pos)
-                .is(BlockRegistry.RESIN_WEB_CROSS.get())
+            pos -> level.isLoaded(pos) && !level.getBlockState(pos).is(BlockRegistry.RESIN_WEB_CROSS.get())
         );
     }
 

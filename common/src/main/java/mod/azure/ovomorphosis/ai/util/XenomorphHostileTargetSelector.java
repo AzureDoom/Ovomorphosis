@@ -4,7 +4,11 @@ import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.sensing.TargetSensor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -12,6 +16,8 @@ import java.util.ArrayDeque;
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
+import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
+import mod.azure.ovomorphosis.services.XenoServices;
 
 /**
  * {@link TargetSensor.Selector} shared by {@code XenomorphEntity} and {@code RunnerEntity}.
@@ -58,6 +64,10 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
     private static final int LOST_SENSE_GRACE_TICKS = 300;
 
     private static final double COMMITTED_RANGE = 8.0D;
+
+    private static final double PREY_RANGE = 16.0D;
+
+    private static final double THREAT_RANGE = 12.0D;
 
     private final double range;
 
@@ -112,6 +122,8 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
         if (
             current != null && current.isAlive() && TargetingUtils.validTarget(mob).test(current)
                 && !isReserved(mob, blackboard, current)
+                && (isCommittedTo(mob, current) || !(current instanceof Enemy)
+                    || isWorthHunting(mob, blackboard, current))
         ) {
             if (canSense(mob, current)) {
                 lastSensedGameTick = currentTick;
@@ -149,7 +161,7 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
      * unobstructed line of sight, or close enough that it would notice regardless of a clean sightline.
      */
     private boolean canSense(E mob, LivingEntity candidate) {
-        if (mob.hasLineOfSight(candidate)) {
+        if (TargetingUtils.canSee(mob, candidate)) {
             return true;
         }
         return mob.distanceToSqr(candidate) <= CLOSE_SENSE_RANGE * CLOSE_SENSE_RANGE;
@@ -165,21 +177,52 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
                 LivingEntity.class,
                 mob.getBoundingBox().inflate(range),
                 candidate -> isValidCandidate(mob, candidate) && !isReserved(mob, blackboard, candidate)
+                    && isWorthHunting(mob, blackboard, candidate)
             );
 
         LivingEntity closest = null;
         double closestDistSq = Double.MAX_VALUE;
         for (var candidate : nearby) {
-            if (!mob.hasLineOfSight(candidate)) {
-                continue;
-            }
             var distSq = mob.distanceToSqr(candidate);
-            if (distSq < closestDistSq) {
+            if (distSq < closestDistSq && TargetingUtils.canSee(mob, candidate)) {
                 closestDistSq = distSq;
                 closest = candidate;
             }
         }
         return closest;
+    }
+
+    public static boolean isWorthHunting(AbstractAlienEntity mob, Blackboard blackboard, LivingEntity candidate) {
+        return candidate instanceof Player || isThreatTo(mob, candidate) || isNearbyPrey(mob, candidate)
+            || !isFoundingNest(mob, blackboard);
+    }
+
+    private static boolean isNearbyPrey(AbstractAlienEntity mob, LivingEntity candidate) {
+        return !(candidate instanceof Enemy) && mob.distanceToSqr(candidate) <= PREY_RANGE * PREY_RANGE;
+    }
+
+    private static boolean isCommittedTo(AbstractAlienEntity mob, LivingEntity target) {
+        return mob.distanceToSqr(target) <= COMMITTED_RANGE * COMMITTED_RANGE;
+    }
+
+    private static boolean isThreatTo(AbstractAlienEntity mob, LivingEntity candidate) {
+        return candidate == mob.getLastHurtByMob()
+            || candidate instanceof Mob other && other.getTarget() == mob
+                && mob.distanceToSqr(other) <= THREAT_RANGE * THREAT_RANGE;
+    }
+
+    private static boolean isFoundingNest(AbstractAlienEntity mob, Blackboard blackboard) {
+        if (
+            !(mob instanceof XenomorphEntity) || !CommonMod.getConfig().nestBeforeHunting
+                || !(mob.level() instanceof ServerLevel level)
+        ) {
+            return false;
+        }
+
+        var hive = blackboard.get(AiKeys.HIVE_MEMORY);
+
+        return hive != null && !hive.isDomeComplete() && hive.hasRoomForStructure()
+            && XenoServices.COMMON_REGISTRY.canEntityGrief(level, mob);
     }
 
     private static boolean isReserved(LivingEntity mob, Blackboard blackboard, LivingEntity candidate) {
@@ -205,7 +248,7 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
     private LivingEntity pickStraggler(E mob, Blackboard blackboard, LivingEntity current) {
         if (
             !CommonMod.getConfig().aliensPickOffStragglers || mob.hurtTime > 0
-                || mob.distanceToSqr(current) <= COMMITTED_RANGE * COMMITTED_RANGE
+                || isCommittedTo(mob, current)
         ) {
             return current;
         }
@@ -213,7 +256,9 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
         var straggler = HuntingGroup.pickStraggler(current);
 
         return straggler != current && isValidCandidate(mob, straggler) && !isReserved(mob, blackboard, straggler)
-            && mob.hasLineOfSight(straggler) ? straggler : current;
+            && isWorthHunting(mob, blackboard, straggler) && TargetingUtils.canSee(mob, straggler)
+                ? straggler
+                : current;
     }
 
     public void onTargetKilled() {

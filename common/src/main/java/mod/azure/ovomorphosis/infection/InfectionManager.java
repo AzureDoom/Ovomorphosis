@@ -17,7 +17,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -40,12 +42,19 @@ public final class InfectionManager {
 
     private static final int BURST_RETRY_DELAY = 20;
 
+    private static final int MISSING_HOST_TICKS = 1200;
+
+    private static final int DIAGNOSTICS_INTERVAL_TICKS = 1200;
+
+    private static boolean hadInfections;
+
     public static Map<UUID, InfectionState> snapshotForSave() {
         return new HashMap<>(INFECTIONS);
     }
 
     public static void restore(UUID uuid, InfectionState state) {
         INFECTIONS.put(uuid, state);
+        hadInfections = true;
     }
 
     public static void removeInfection(UUID uuid) {
@@ -54,6 +63,7 @@ public final class InfectionManager {
 
     public static void clearAll() {
         INFECTIONS.clear();
+        hadInfections = false;
     }
 
     public static void infect(LivingEntity host, int random) {
@@ -102,6 +112,7 @@ public final class InfectionManager {
     }
 
     public static void tick(ServerLevel level) {
+        var heldChunks = new HashSet<ChunkPos>();
         var it = INFECTIONS.entrySet().iterator();
 
         while (it.hasNext()) {
@@ -111,10 +122,11 @@ public final class InfectionManager {
 
             var entity = level.getEntity(uuid);
             if (!(entity instanceof LivingEntity host)) {
-                keepHostChunkLoaded(level, state);
+                keepHostChunkLoaded(level, state, heldChunks);
                 continue;
             }
 
+            state.missingTicks = 0;
             state.dimension = level.dimension();
             state.isPlayer = host instanceof Player;
 
@@ -186,8 +198,21 @@ public final class InfectionManager {
                 }
             }
         }
-        if (!INFECTIONS.isEmpty()) {
+        if (!INFECTIONS.isEmpty() || hadInfections) {
             OvomorphosisSavedData.get(level).setDirty();
+        }
+        hadInfections = !INFECTIONS.isEmpty();
+
+        if (
+            hadInfections && CommonMod.getConfig().hiveDiagnostics
+                && level.getGameTime() % DIAGNOSTICS_INTERVAL_TICKS == 0
+        ) {
+            CommonMod.LOGGER.info(
+                "Infections: {} tracked, {} chunks held loaded in {}",
+                INFECTIONS.size(),
+                heldChunks.size(),
+                level.dimension()
+            );
         }
     }
 
@@ -197,7 +222,7 @@ public final class InfectionManager {
      * that was last seen in this dimension. Infections from older saves without a recorded dimension are assumed to be
      * in the Overworld until the host is found.
      */
-    private static void keepHostChunkLoaded(ServerLevel level, InfectionState state) {
+    private static void keepHostChunkLoaded(ServerLevel level, InfectionState state, Set<ChunkPos> heldChunks) {
         if (state.isPlayer)
             return;
 
@@ -208,7 +233,16 @@ public final class InfectionManager {
         if (state.lastKnownPos == null || state.lastKnownPos.equals(BlockPos.ZERO))
             return;
 
-        var chunkPos = new ChunkPos(state.lastKnownPos.getX(), state.lastKnownPos.getZ());
+        var chunkPos = new ChunkPos(state.lastKnownPos.getX() >> 4, state.lastKnownPos.getZ() >> 4);
+
+        if (
+            state.missingTicks >= MISSING_HOST_TICKS
+                || !heldChunks.contains(chunkPos) && heldChunks.size() >= CommonMod.getConfig().maxInfectionChunks
+        )
+            return;
+
+        state.missingTicks++;
+        heldChunks.add(chunkPos);
         level.getChunkSource()
             .addTicketWithRadius(
                 TicketType.UNKNOWN,

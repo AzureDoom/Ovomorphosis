@@ -11,7 +11,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
@@ -38,6 +40,14 @@ public final class HostDelivery {
     private static final double HUGGER_RANGE_SQR = 5.0D * 5.0D;
 
     private static final int MAX_NEARBY_TICKS = 30;
+
+    private static final int FAILED_TICKS = 1200;
+
+    private static final double FAILED_RANGE_SQR = 2.0D * 2.0D;
+
+    private static final double REROUTE_RANGE = 4.0D;
+
+    private final Map<BlockPos, Long> failed = new HashMap<>();
 
     private int nearbyTicks;
 
@@ -70,6 +80,20 @@ public final class HostDelivery {
         }
 
         return chooseWeb(carrier, level, hive, host) || chooseVessel(carrier, level, hive, host);
+    }
+
+    public boolean reroute(AbstractAlienEntity carrier, ServerLevel level, HiveMemory hive, LivingEntity host) {
+        if (destination != null) {
+            failed.put(destination, level.getGameTime() + FAILED_TICKS);
+        }
+
+        clear();
+        return chooseVesselInSight(carrier, level, hive, host) || choose(carrier, level, hive, host);
+    }
+
+    private boolean hasFailed(BlockPos spot, long tick) {
+        failed.values().removeIf(expiry -> expiry <= tick);
+        return failed.keySet().stream().anyMatch(known -> known.distSqr(spot) <= FAILED_RANGE_SQR);
     }
 
     public boolean refresh(AbstractAlienEntity carrier, ServerLevel level, HiveMemory hive, LivingEntity host) {
@@ -162,6 +186,28 @@ public final class HostDelivery {
             || chooseNearest(carrier, hive, level, level.getEntitiesOfClass(OvomorphEntity.class, area));
     }
 
+    private boolean chooseVesselInSight(
+        AbstractAlienEntity carrier,
+        ServerLevel level,
+        HiveMemory hive,
+        LivingEntity host
+    ) {
+        if (!TargetingUtils.isFacehuggerHost(host) || MobUtils.hasBlockingHelmet(host)) {
+            return false;
+        }
+
+        return chooseNearest(
+            carrier,
+            hive,
+            level,
+            level.getEntitiesOfClass(
+                OvomorphEntity.class,
+                carrier.getBoundingBox().inflate(REROUTE_RANGE),
+                carrier::hasLineOfSight
+            )
+        );
+    }
+
     private boolean chooseNearest(
         AbstractAlienEntity carrier,
         HiveMemory hive,
@@ -182,7 +228,7 @@ public final class HostDelivery {
             var spot = findSpotBeside(level, candidate);
 
             if (
-                spot != null
+                spot != null && !hasFailed(spot, level.getGameTime())
                     && !hive.hosts().isDestinationTaken(spot, carrier.getUUID(), level.getGameTime())
             ) {
                 bestDistance = distance;
@@ -211,6 +257,7 @@ public final class HostDelivery {
 
             if (
                 distance < bestDistance && level.isLoaded(web) && isFreeWeb(level, web, host)
+                    && !hasFailed(web, level.getGameTime())
                     && !hive.hosts().isDestinationTaken(web, carrier.getUUID(), level.getGameTime())
             ) {
                 bestDistance = distance;

@@ -271,7 +271,10 @@ public class XenomorphTree {
                 goalType == AiGoalType.EXPAND_HIVE && currentTarget == null
                     && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
             ) {
-                if (!isWorthLeavingWork(xenomorph, blackboard, cooldowns, investigatedNoise)) {
+                if (
+                    isFounding(xenomorph, blackboard)
+                        || !isWorthLeavingWork(xenomorph, blackboard, cooldowns, investigatedNoise)
+                ) {
                     blackboard.remove(CommonBlackboardKeys.DESTINATION);
                     return BehaviorResult.run(buildHive, 9);
                 }
@@ -327,8 +330,9 @@ public class XenomorphTree {
                 }
 
                 if (
-                    canReachVert && inMeleeRange && weakEnough && !dangerTarget && !cannotGrab
+                    canReachVert && inMeleeRange && hasMeleeLOS && weakEnough && !dangerTarget && !cannotGrab
                         && TargetingUtils.isFacehuggerHost(currentTarget)
+                        && cooldowns.ready(AiKeys.CARRY_FAILED_COOLDOWN)
                         && (defending || (cooldowns.ready(AiKeys.CARRY_COOLDOWN)
                             && cooldowns.ready(AiKeys.GRAB_COOLDOWN)
                             && cooldowns.ready("swipe_combo")))
@@ -345,6 +349,7 @@ public class XenomorphTree {
 
                 if (
                     weakEnough && !dangerTarget && !cannotGrab && !usefulAlive && canReachVert && inMeleeRange
+                        && hasMeleeLOS
                         && (defending || (cooldowns.ready(AiKeys.GRAB_COOLDOWN) && combatCoolsFree))
                         && xenomorph.getRandom().nextFloat() < CommonMod
                             .getConfig().entityConfigs.xenomorphConfigs.xenoExecuteChance
@@ -427,6 +432,12 @@ public class XenomorphTree {
 
             return BehaviorResult.run(idle, 8);
         };
+    }
+
+    private static boolean isFounding(XenomorphEntity xenomorph, Blackboard blackboard) {
+        var hive = blackboard.get(AiKeys.HIVE_MEMORY);
+        return CommonMod.getConfig().nestBeforeHunting && hive != null
+            && hive.isFounding(xenomorph.level().getGameTime());
     }
 
     private static boolean isWorthLeavingWork(

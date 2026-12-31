@@ -54,6 +54,8 @@ public final class EggmorphTracker {
 
     private static final Map<UUID, BlockPos> HELD = new ConcurrentHashMap<>();
 
+    private static boolean hadState;
+
     private static final double MOB_PULL_STRENGTH = 0.18D;
 
     private static final double ESCAPE_RANGE_SQR = 2.0D * 2.0D;
@@ -151,6 +153,7 @@ public final class EggmorphTracker {
      */
     public static void restorePending(SavedEntry entry) {
         PENDING.put(entry.entityId(), entry);
+        hadState = true;
     }
 
     public static void clearAll() {
@@ -162,6 +165,7 @@ public final class EggmorphTracker {
         ACTIVE.clear();
         HELD.clear();
         PENDING.clear();
+        hadState = false;
     }
 
     public static EggmorphTracker getOrCreate(Level level, BlockPos pos) {
@@ -230,9 +234,13 @@ public final class EggmorphTracker {
             }
         }
 
-        if (hasAnyState()) {
+        var hasState = hasAnyState();
+
+        if (hasState || hadState) {
             OvomorphosisSavedData.get(level).setDirty();
         }
+
+        hadState = hasState;
     }
 
     private static boolean hasAnyState() {

@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -75,7 +76,7 @@ public final class OvomorphosisSavedData extends SavedData {
         BlockBreakProgressManager.clearAll();
     }
 
-    public static HiveMemory getOrCreateHive(ServerLevel level, BlockPos origin) {
+    public static HiveMemory getOrCreateHive(ServerLevel level, BlockPos origin, Entity founder) {
         var data = get(level);
         var dimensionHives = data.hives.computeIfAbsent(level.dimension(), _ -> new ArrayList<>());
 
@@ -85,7 +86,7 @@ public final class OvomorphosisSavedData extends SavedData {
 
         var created = new HiveMemory();
         var center = HiveMemory.resolveOpenCenter(level, origin);
-        HiveMemory.ensureCenterClear(level, center);
+        HiveMemory.ensureCenterClear(level, center, founder);
         created.claimDomeCenter(center);
 
         dimensionHives.add(created);

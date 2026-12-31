@@ -57,6 +57,10 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
 
     private final Consumer<E> onStopCallback;
 
+    private static final int FAILED_REST_TICKS = 200;
+
+    private static final int MAX_REROUTES = 3;
+
     private final HiveTravel travel = new HiveTravel();
 
     private final HostDelivery delivery = new HostDelivery();
@@ -76,6 +80,8 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
     private int pathFailureCount = 0;
 
     private int ticksActive = 0;
+
+    private int reroutes = 0;
 
     /** Set by {@link #navigate} when the repath attempt taken this tick came back empty. */
     private boolean pathAttemptFailedThisTick = false;
@@ -103,6 +109,7 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
         lastDistSqToWeb = Double.MAX_VALUE;
         pathFailureCount = 0;
         ticksActive = 0;
+        reroutes = 0;
         pathAttemptFailedThisTick = false;
 
         syncMemoryFromRegistry(mob, blackboard, cooldowns);
@@ -167,6 +174,24 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
             noProgressTicks++;
         }
 
+        var blocked = stuckTicks >= STUCK_TICKS_MAX || noProgressTicks >= NO_PROGRESS_TICKS_MAX
+            || pathFailureCount >= MAX_PATH_FAILURES;
+
+        if (blocked && reroutes < MAX_REROUTES && delivery.reroute(mob, level, hive, victim)) {
+            reroutes++;
+            stuckTicks = 0;
+            noProgressTicks = 0;
+            pathFailureCount = 0;
+            lastDistSqToWeb = Double.MAX_VALUE;
+            travel.reset();
+
+            if (mob.getSurfaceNavigator() != null) {
+                mob.getSurfaceNavigator().stop();
+            }
+
+            return ActionOutcome.running();
+        }
+
         if (stuckTicks >= STUCK_TICKS_MAX || noProgressTicks >= NO_PROGRESS_TICKS_MAX) {
             dropPassengerSafely(mob, victim);
             return ActionOutcome.failed(PlanFailureReason.FAILED_STUCK);
@@ -214,6 +239,10 @@ public final class CarryToWebAction<E extends AbstractAlienEntity, G> implements
     public void stop(E mob, Blackboard blackboard, CooldownTracker cooldowns, ActionStatus reason) {
         travel.leaveVent(mob);
         onStopCallback.accept(mob);
+
+        if (reason == ActionStatus.FAILURE) {
+            cooldowns.set(AiKeys.CARRY_FAILED_COOLDOWN, FAILED_REST_TICKS);
+        }
 
         var hive = blackboard.get(AiKeys.HIVE_MEMORY);
 

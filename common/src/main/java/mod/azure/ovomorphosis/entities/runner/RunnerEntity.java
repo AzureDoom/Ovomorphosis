@@ -123,7 +123,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         });
         this.brainRuntime = new CortexRuntime<>(
             this,
-            new TargetSensor<>(targetSelector, 10, TargetSensor.lineOfSight()),
+            new TargetSensor<>(targetSelector, 4, TargetSensor.lineOfSight()),
             RunnerTree.create()
         );
     }
@@ -497,7 +497,8 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         var hive =
             OvomorphosisSavedData.getOrCreateHive(
                 level,
-                blockPosition()
+                blockPosition(),
+                this
             );
 
         bindToHive(hive);

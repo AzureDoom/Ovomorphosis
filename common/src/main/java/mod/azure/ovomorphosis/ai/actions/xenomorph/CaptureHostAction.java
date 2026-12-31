@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -58,6 +59,18 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
 
     private static final int PAUSE_TICKS = 60;
 
+    private static final int FAILED_PAUSE_TICKS = 200;
+
+    private static final int FAILED_CARRY_TICKS = 600;
+
+    private static final int MAX_REROUTES = 3;
+
+    private static final int STALLED_TICKS = 80;
+
+    private static final int NO_PROGRESS_TICKS = 600;
+
+    private static final double STALLED_RANGE_SQR = 2.0D * 2.0D;
+
     private static final double GRAB_REACH = 1.0D;
 
     private static final double SEARCH_SPEED = 0.3D;
@@ -96,6 +109,18 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
 
     private int restTicks;
 
+    private int pauseTicks;
+
+    private int reroutes;
+
+    private Vec3 anchor = Vec3.ZERO;
+
+    private int stalledTicks;
+
+    private double closest;
+
+    private int noProgressTicks;
+
     public CaptureHostAction(int priority, Consumer<E> onGrab, Consumer<E> onRelease) {
         this.priority = priority;
         this.onGrab = onGrab;
@@ -113,6 +138,9 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
         age = 0;
         legs = 0;
         restTicks = LOST_REST_TICKS;
+        pauseTicks = PAUSE_TICKS;
+        reroutes = 0;
+        resetProgress(mob);
         beginPhase();
         resumeDelivery(mob, blackboard);
     }
@@ -190,6 +218,12 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
 
         if (quarry == null) {
             chooseQuarry(mob, blackboard, hive, tick);
+            var target = blackboard.get(CommonBlackboardKeys.TARGET);
+
+            if (quarry == null && target != null && avoided.containsKey(target.getUUID())) {
+                pauseTicks = FAILED_PAUSE_TICKS;
+                return ActionOutcome.success();
+            }
         }
 
         return quarry == null ? search(mob, level, hive) : stalk(mob, level, hive, tick);
@@ -217,7 +251,12 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
         mob.setAggressive(false);
         quarry = null;
         carrying = false;
-        cooldowns.set(AiKeys.HOST_CAPTURE_PAUSE, PAUSE_TICKS);
+        cooldowns.set(AiKeys.HOST_CAPTURE_PAUSE, pauseTicks);
+
+        if (pauseTicks > PAUSE_TICKS) {
+            cooldowns.set(AiKeys.CARRY_FAILED_COOLDOWN, FAILED_CARRY_TICKS);
+        }
+
         cooldowns.set(AiKeys.HOST_SEARCH_COOLDOWN, restTicks);
     }
 
@@ -383,6 +422,8 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
         }
 
         carrying = true;
+        reroutes = 0;
+        resetProgress(mob);
         mob.getSurfaceNavigator().stop();
         mob.setAggressive(false);
         onGrab.accept(mob);
@@ -392,18 +433,22 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
     private ActionOutcome<AiGoalType> haul(E mob, ServerLevel level, HiveMemory hive) {
         var tick = level.getGameTime();
 
-        if (quarry.isRemoved() || !quarry.isAlive() || phaseTicks > MAX_HAUL_TICKS) {
+        if (quarry.isRemoved() || !quarry.isAlive()) {
             return ActionOutcome.failed();
         }
 
-        if (phaseTicks % SCAN_INTERVAL == 0 && !delivery.refresh(mob, level, hive, quarry)) {
-            return ActionOutcome.failed();
+        if (
+            phaseTicks > MAX_HAUL_TICKS
+                || phaseTicks % SCAN_INTERVAL == 0 && !delivery.refresh(mob, level, hive, quarry)
+        ) {
+            return abandonHaul(tick);
         }
 
         var destination = delivery.destination();
 
         if (travel.isInVent()) {
             travel.crawl(mob);
+            resetProgress(mob);
             return ActionOutcome.running();
         }
 
@@ -416,6 +461,10 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
             return ActionOutcome.success();
         }
 
+        if (isStalled(mob, destination)) {
+            return reroute(mob, level, hive, tick);
+        }
+
         switch (travel.moveTo(mob, hive, destination, 1.0D, HAUL_SPEED, SurfaceRouteStyle.CARRYING)) {
             case ARRIVED -> {
                 deposit(mob, hive, tick);
@@ -423,13 +472,58 @@ public final class CaptureHostAction<E extends AbstractAlienEntity> implements A
             }
             case UNREACHABLE, STUCK -> {
                 if (++routeFailures >= MAX_ROUTE_FAILURES) {
-                    return ActionOutcome.failed();
+                    return reroute(mob, level, hive, tick);
                 }
             }
             case MOVING -> {}
         }
 
         return ActionOutcome.running();
+    }
+
+    private ActionOutcome<AiGoalType> reroute(E mob, ServerLevel level, HiveMemory hive, long tick) {
+        if (++reroutes > MAX_REROUTES || !delivery.reroute(mob, level, hive, quarry)) {
+            return abandonHaul(tick);
+        }
+
+        travel.reset();
+        mob.getSurfaceNavigator().stop();
+        routeFailures = 0;
+        resetProgress(mob);
+        return ActionOutcome.running();
+    }
+
+    private ActionOutcome<AiGoalType> abandonHaul(long tick) {
+        avoided.put(quarry.getUUID(), tick + AVOID_TICKS);
+        pauseTicks = FAILED_PAUSE_TICKS;
+        return ActionOutcome.failed();
+    }
+
+    private boolean isStalled(E mob, BlockPos destination) {
+        if (mob.position().distanceToSqr(anchor) > STALLED_RANGE_SQR) {
+            anchor = mob.position();
+            stalledTicks = 0;
+        } else {
+            stalledTicks++;
+        }
+
+        var distance = Math.sqrt(mob.distanceToSqr(Vec3.atBottomCenterOf(destination)));
+
+        if (distance < closest - 1.0D) {
+            closest = distance;
+            noProgressTicks = 0;
+        } else {
+            noProgressTicks++;
+        }
+
+        return stalledTicks >= STALLED_TICKS || noProgressTicks >= NO_PROGRESS_TICKS;
+    }
+
+    private void resetProgress(E mob) {
+        anchor = mob.position();
+        stalledTicks = 0;
+        closest = Double.MAX_VALUE;
+        noProgressTicks = 0;
     }
 
     private void deposit(E mob, HiveMemory hive, long tick) {
