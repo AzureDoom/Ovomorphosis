@@ -317,7 +317,10 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             if (this.level() instanceof ServerLevel serverLevel) {
                 var hiveMemory = brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
 
-                if (hiveMemory == null || tickCount % 100 == 0 && isHiveGone(serverLevel)) {
+                if (
+                    hiveMemory == null || hiveMemory.isAbandoned()
+                        || tickCount % 100 == 0 && isHiveGone(serverLevel)
+                ) {
                     ensureHiveAssignment(serverLevel);
                 }
             }
@@ -548,7 +551,7 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
         var goalType = activeGoal != null ? activeGoal.type() : AiGoalType.NONE;
         var isPassive = switch (goalType) {
             case WANDER, NONE, EXPAND_HIVE, KILL_LIGHTS,
-                SEEK_DARKNESS, INVESTIGATE, AMBUSH_FROM_DARKNESS -> true;
+                SEEK_DARKNESS, INVESTIGATE, AMBUSH_FROM_DARKNESS, RAID, MIGRATE -> true;
             default -> false;
         };
 
@@ -592,12 +595,14 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             case SLEEP -> animationDispatcher.clientSleep();
             case SWIMMING -> animationDispatcher.clientSwim();
             case HIDING -> animationDispatcher.clientHide();
+            case BURNING -> animationDispatcher.clientBurning();
+            case BURNING_DEATH -> animationDispatcher.clientBurningDeath();
         }
     }
 
     public void updateAnimations() {
         if (this.isDeadOrDying() || this.getHealth() <= 0) {
-            playAnimation(ClientAnimState.DEATH);
+            playAnimation(this.isWrithing() ? ClientAnimState.BURNING_DEATH : ClientAnimState.DEATH);
             return;
         }
 
@@ -608,6 +613,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
         if (this.isInWater()) {
             playAnimation(ClientAnimState.SWIMMING);
+            return;
+        }
+
+        if (this.isWrithing() && !this.isClinging()) {
+            playAnimation(ClientAnimState.BURNING);
             return;
         }
 

@@ -74,6 +74,61 @@ public class OvomorphosisConfig {
 
     @Configurable
     @Configurable.Synchronized
+    public boolean hiveRaids = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 1, max = 16)
+    public int hiveRaidSize = 4;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 32, max = 256)
+    public int hiveRaidRange = 128;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 1200)
+    public int hiveRaidCooldown = 24000;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 0, max = 8)
+    public int hiveRaidMaxLevel = 4;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean hiveRetaliation = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean hiveAbductions = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 32, max = 160)
+    public int hiveAbductionRange = 96;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 1200)
+    public int hiveAbductionCooldown = 24000;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean hiveMigration = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    public boolean hiveInfestations = true;
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Range(min = 6000)
+    public int hiveInfestationCooldown = 72000;
+
+    @Configurable
+    @Configurable.Synchronized
     public boolean aliensOpenDoors = true;
 
     @Configurable

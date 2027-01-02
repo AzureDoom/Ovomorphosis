@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:lion",
+  "size": [10, 10, 8],
+  "position": [-5, 15, -22],
+  "pivot": [-0.1, 18.2, -15],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 5,
+    "snout_depth": 3,
+    "anchor": 5
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "entity": "naturalist:alligator",
+  "size": [9, 6, 15],
+  "position": [-4.5, 5, -21],
+  "pivot": [0, 8, -6],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 3.75
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "entity": "naturalist:rhino",
+  "baby": true,
+  "size": [7, 7, 8.4],
+  "position": [-3.5, 5.653, -25.601],
+  "pivot": [0, 13, -9.75],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 3.5,
+    "pitch": 15,
+    "follow_pitch": false,
+    "tilt_pivot": [0, -3.847, -11.651]
+  }
+}

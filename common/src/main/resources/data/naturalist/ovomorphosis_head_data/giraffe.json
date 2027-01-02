@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:giraffe",
+  "size": [5, 4, 16],
+  "position": [-2.5, 74.535, -35.084],
+  "pivot": [0, 48.66, -13.373],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 2.5,
+    "pitch": 22.5,
+    "tilt_pivot": [0, 27.875, -13.711]
+  }
+}

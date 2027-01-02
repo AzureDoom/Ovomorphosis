@@ -1,26 +1,15 @@
-v1.1.5
+v1.1.6
 
 **Changes**
-- Hives now respect the mobGriefing gamerule fully: with it off, aliens no longer start, dig, line or repair nests
-- Xenomorphs now start their nest before picking fights with hostile mobs, while still hunting players and nearby prey and defending themselves (toggle with Xenomorphs Found Their Nest Before Fighting Hostile Mobs in the config)
-- Xenomorphs and runners can now spot targets through glass and smash their way in (toggle with Xenomorphs and Runners See and Smash Through Glass in the config, or edit the ovomorphosis:see_through block tag)
-- Added all Ovomorphosis mobs to the AVP Predator hated enemies tag, so Predators attack them on sight
-- Added a bursting animation that plays on any infected mob or player just before the chestburster or runner breaks free, including modded mobs with custom models
-- Added a config option for how many chunks per dimension infected hosts can keep loaded
-- Added an optional hive and infection diagnostics log, off by default
+- Full hives now raid players: once a hive reaches its population goal, a pack of four gathers, marches on a nearby player and strikes together, at most once a day (toggle with Full Hives Raid Players in the config, along with pack size, range and cooldown)
+- Raids now get tougher each time you beat one: more xenomorphs join, runners flank from behind, and the pack plans its route around places where the hive keeps dying. Losing to a raid or a few quiet days calms the hive down again (limit or turn off with Extra Raiders After Failed Raids in the config)
+- Hives now hold grudges: breaking resin, destroying eggs or killing aliens in their nest brings a retaliation raid, even from a small hive (toggle with Hives Retaliate When Attacked in the config)
+- Added night abductions: two xenomorphs sneak in, one smashes the lights and the other carries a nearby villager or animal back to the nest alive, leaving you time to rescue it. Badly hurt players can be taken too (toggle with Hives Abduct Hosts at Night in the config)
+- Ruined hives now relocate: a hive that loses most of its nest or its xenomorphs moves away and founds a new nest, remembering who attacked it (toggle with Ruined Hives Relocate in the config)
+- Added base infestations: on rare occasions a lone xenomorph vents into a dark corner of your base and starts a small nest, so listen for rattling vents and watch for missing animals (toggle with Hives Infest Player Bases in the config)
+- Added burning animations for xenomorphs, runners and facehuggers: they now collapse, writhe and growl while on fire, and have their own burning death
+- Added Naturalist support: 16 of its animals can now be facehugged and carry runners, with facehuggers fitted to adult and baby heads
 
 **Fixes**
-- Fixed xenomorphs endlessly fighting at pillager outposts instead of starting their nest
-- Fixed xenomorphs abandoning a half-dug nest to put out lights, chase noises or wait for nightfall
-- Fixed xenomorphs standing next to a target without attacking when they had nowhere to carry it
-- Fixed xenomorphs getting stuck holding a host when they could not reach their eggs or webs
-- Fixed hives never counting their own population, eggs and restrained hosts, so hive population and egg limits were ignored
-- Fixed facehuggers not lining up with the faces of Minecraft Comes Alive villagers
-- Fixed aliens not turning to face their target when swiping, tail attacking, lunging, grabbing and facehugging
-- Fixed xenomorphs grabbing targets through walls
-- Fixed xenomorphs and runners walking past targets in plain view when the head was hidden, such as through a doorway
-- Fixed new hives deleting the block at their center, even with mobGriefing off
-- Fixed the last cured infection or freed resin web host coming back after a restart
-- Fixed infected hosts that no longer exist keeping chunks loaded forever
-- Fixed aliens loading extra chunks while looking for vents and resin webs, and made the vent search much cheaper
-- Fixed hosts held in resin webs losing their web position after a restart
+- Fixed xenomorphs standing still and looking unresponsive while on fire
+- Fixed burning runners and facehuggers jittering in place when there was no fire nearby to run from

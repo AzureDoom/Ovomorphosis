@@ -121,8 +121,9 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
 
         if (!this.consumed && this.eatTicks >= consumeTick) {
             if (this.food != null && this.food.isAlive() && !this.food.getItem().isEmpty()) {
+                var isPotion = this.food.getItem().is(ModTags.POTIONS);
                 consumeOneFoodItem(mob, this.food);
-                if (this.food.getItem().is(ModTags.POTIONS)) {
+                if (isPotion) {
                     mob.playSound(SoundEvents.GLASS_BREAK);
                 } else {
                     mob.playSound(SoundEvents.GENERIC_EAT);
@@ -246,25 +247,23 @@ public class EatFoodAction<G> implements Action<ChestbursterEntity, G> {
     private void consumeOneFoodItem(ChestbursterEntity mob, ItemEntity itemEntity) {
         if (mob.level().isClientSide())
             return;
-        var stack = itemEntity.getItem();
-        stack.shrink(1);
-        if (stack.isEdible()) {
-            var food = stack.getItem().getFoodProperties();
+
+        var remaining = itemEntity.getItem().copy();
+        var eaten = remaining.split(1);
+        itemEntity.setItem(remaining);
+
+        if (eaten.isEdible()) {
+            var food = eaten.getItem().getFoodProperties();
             var nutrition = food != null ? food.getNutrition() : 1;
 
-            var growthValue =
-                nutrition + CommonMod.getConfig().entityConfigs.chestbursterConfigs.chestbursterFoodGrowthValue;
+            mob.grow(
+                mob,
+                nutrition + CommonMod.getConfig().entityConfigs.chestbursterConfigs.chestbursterFoodGrowthValue
+            );
 
-            mob.grow(mob, growthValue);
-
-            stack.finishUsingItem(mob.level(), mob);
-        } else {
-            if (stack.is(ModTags.POTIONS)) {
-                stack.finishUsingItem(mob.level(), mob);
-                stack.shrink(1);
-            } else {
-                stack.shrink(1);
-            }
+            eaten.finishUsingItem(mob.level(), mob);
+        } else if (eaten.is(ModTags.POTIONS)) {
+            eaten.finishUsingItem(mob.level(), mob);
         }
     }
 

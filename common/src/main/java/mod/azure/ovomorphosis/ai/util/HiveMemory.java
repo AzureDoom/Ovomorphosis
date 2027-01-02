@@ -22,7 +22,10 @@ import java.util.*;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.hive.HiveBuilder;
+import mod.azure.ovomorphosis.ai.hive.HiveGrudges;
+import mod.azure.ovomorphosis.ai.hive.HiveMigration;
 import mod.azure.ovomorphosis.ai.hive.HivePlanner;
+import mod.azure.ovomorphosis.ai.hive.HiveRaid;
 import mod.azure.ovomorphosis.ai.hive.HiveSection;
 import mod.azure.ovomorphosis.ai.hive.HiveTerrain;
 import mod.azure.ovomorphosis.ai.hive.HostQuota;
@@ -100,6 +103,10 @@ public final class HiveMemory {
 
     private static final int STORAGE_RETRY_TICKS = 1200;
 
+    private static final int OUTPOST_EGGS = 2;
+
+    private static final int OUTPOST_POPULATION = 3;
+
     private final Map<UUID, BlockPos> posts = new HashMap<>();
 
     private final HostQuota hosts = new HostQuota();
@@ -143,7 +150,7 @@ public final class HiveMemory {
     }
 
     public boolean hasBuildWork(long gameTime) {
-        if (!hasRoomForStructure()) {
+        if (outpost || !hasRoomForStructure()) {
             return false;
         }
 
@@ -158,6 +165,10 @@ public final class HiveMemory {
     }
 
     public @Nullable HiveBuilder claimBuilder(ServerLevel level, BlockPos worker, RandomSource random) {
+        if (outpost || !migration.maySettle(this, worker, level.getGameTime())) {
+            return null;
+        }
+
         var available = availableSections();
 
         if (available.size() < wantedSections() && level.getGameTime() >= nextPlanTime) {
@@ -674,6 +685,7 @@ public final class HiveMemory {
     public void incrementStructureBlockCount() {
         structureBlockCount++;
         everHadStructure = true;
+        migration.trackStructure(structureBlockCount);
     }
 
     /**
@@ -756,6 +768,14 @@ public final class HiveMemory {
     private final Deque<ThreatRecord> recentThreats = new ArrayDeque<>();
 
     private final LossMemory losses = new LossMemory();
+
+    private final HiveRaid raid = new HiveRaid();
+
+    private final HiveGrudges grudges = new HiveGrudges();
+
+    private final HiveMigration migration = new HiveMigration();
+
+    private boolean outpost;
 
     /**
      * A single recorded hive breach — a dome-shell resin block that was removed (broken by a player, an explosion,
@@ -869,7 +889,7 @@ public final class HiveMemory {
      * @return {@code true} if the center was actually moved/re-cleared
      */
     private boolean revalidateDomeCenterIfNeeded(Level level, Entity worker) {
-        if (domeCenter == null || !sections.isEmpty() || isOpenEnoughForCenter(level, domeCenter))
+        if (domeCenter == null || outpost || !sections.isEmpty() || isOpenEnoughForCenter(level, domeCenter))
             return false;
 
         if (
@@ -920,19 +940,32 @@ public final class HiveMemory {
     }
 
     public @Nullable HostQuota.Use neededHost(UUID hunter, long tick) {
+        var quarry = raid.getQuarry(hunter);
+
+        if (quarry != null) {
+            return useFor(quarry, hunter);
+        }
+
         var hunters = hasBuildWork(tick) ? (xenoCount + 1) / 2 : xenoCount < 4 ? xenoCount : xenoCount - 1;
         return hosts.needed(
             hunter,
             tick,
             eggTarget(),
-            CommonMod.getConfig().hiveTargetPopulation,
+            populationTarget(),
             Math.max(1, hunters)
         );
     }
 
     private int eggTarget() {
         var config = CommonMod.getConfig();
-        return config.hiveTargetEggs + xenoCount * config.hiveEggsPerXenomorph;
+        return outpost
+            ? Math.min(OUTPOST_EGGS, config.hiveTargetEggs)
+            : config.hiveTargetEggs + xenoCount * config.hiveEggsPerXenomorph;
+    }
+
+    private int populationTarget() {
+        var target = CommonMod.getConfig().hiveTargetPopulation;
+        return outpost ? Math.min(OUTPOST_POPULATION, target) : target;
     }
 
     @SuppressWarnings("deprecation")
@@ -941,12 +974,11 @@ public final class HiveMemory {
             return HostQuota.Use.EGGMORPH;
         }
 
-        var config = CommonMod.getConfig();
         return hosts.useFor(
             hunter,
             host.getType().is(ModTags.XENOMORPH_HOST),
             eggTarget(),
-            config.hiveTargetPopulation
+            populationTarget()
         );
     }
 
@@ -1081,6 +1113,31 @@ public final class HiveMemory {
 
     public LossMemory losses() {
         return losses;
+    }
+
+    public HiveRaid raid() {
+        return raid;
+    }
+
+    public HiveGrudges grudges() {
+        return grudges;
+    }
+
+    public HiveMigration migration() {
+        return migration;
+    }
+
+    public boolean isAbandoned() {
+        return migration.getSuccessor() != null;
+    }
+
+    public boolean isOutpost() {
+        return outpost;
+    }
+
+    public void markOutpost() {
+        outpost = true;
+        domeComplete = true;
     }
 
     public void forgetBreach(BlockPos pos) {
@@ -1291,6 +1348,10 @@ public final class HiveMemory {
         tag.put("vents", ventList);
 
         tag.put("losses", losses.save());
+        tag.putBoolean("outpost", outpost);
+        tag.put("grudges", grudges.save());
+        migration.save(tag);
+        raid.save(tag);
 
         return tag;
     }
@@ -1333,7 +1394,12 @@ public final class HiveMemory {
             }
         }
 
-        if (memory.domeComplete && memory.domeCenter != null && !memory.hasSection(HiveSection.Kind.CHAMBER)) {
+        memory.outpost = tag.getBoolean("outpost");
+
+        if (
+            memory.domeComplete && !memory.outpost && memory.domeCenter != null
+                && !memory.hasSection(HiveSection.Kind.CHAMBER)
+        ) {
             memory.sections.add(0, HiveSection.finished(HiveSection.Kind.CHAMBER, memory.domeCenter));
         }
 
@@ -1376,6 +1442,10 @@ public final class HiveMemory {
         }
 
         memory.losses.load(tag, "losses");
+        memory.grudges.load(tag, "grudges");
+        memory.migration.load(tag);
+        memory.migration.trackStructure(memory.structureBlockCount);
+        memory.raid.load(tag);
 
         return memory;
     }

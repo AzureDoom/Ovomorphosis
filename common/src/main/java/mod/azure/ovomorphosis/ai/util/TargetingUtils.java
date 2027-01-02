@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ambient.AmbientCreature;
@@ -106,7 +107,8 @@ public final class TargetingUtils {
      */
     public static Predicate<LivingEntity> baseValid(LivingEntity mob) {
         return attachable(mob).and(
-            e -> e.getFeetBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState()
+            e -> isUndead(e)
+                || e.getFeetBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState()
         );
     }
 
@@ -141,7 +143,12 @@ public final class TargetingUtils {
             e.getPassengers().stream().noneMatch(AbstractAlienEntity.class::isInstance) &&
             !e.hasControllingPassenger() &&
             !e.getType().is(ModTags.TARGET_BLACKLIST) &&
+            !isUndead(e) &&
             !InfectionManager.isInfected(e);
+    }
+
+    public static boolean isUndead(LivingEntity entity) {
+        return entity.getMobType() == MobType.UNDEAD || entity.getType().is(ModTags.UNDEAD);
     }
 
     public static Predicate<LivingEntity> notAnnoyingMobs() {

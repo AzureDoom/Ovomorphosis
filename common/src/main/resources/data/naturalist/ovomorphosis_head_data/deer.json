@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:deer",
+  "size": [6, 15, 6],
+  "position": [-3, 15, -12],
+  "pivot": [0, 17, -9],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 4,
+    "anchor": 11.5
+  }
+}

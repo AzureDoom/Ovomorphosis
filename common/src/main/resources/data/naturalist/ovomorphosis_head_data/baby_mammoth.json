@@ -1,0 +1,14 @@
+{
+  "entity": "naturalist:mammoth",
+  "baby": true,
+  "size": [10, 11, 8],
+  "position": [-5, 16, -13.75],
+  "pivot": [0, 17.875, -6],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 3,
+    "anchor": 4.5
+  }
+}

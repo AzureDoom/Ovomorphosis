@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:elephant",
+  "size": [20, 23, 18],
+  "position": [-10, 38, -38],
+  "pivot": [0, 44, -22.333],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 10,
+    "snout_depth": 6,
+    "anchor": 7
+  }
+}

@@ -65,6 +65,21 @@ public final class PackTactics {
     private long nextShadow;
 
     public boolean isHoldingBack(AbstractAlienEntity mob, LivingEntity target, boolean defendingHive) {
+        var raid = mob.getRaid();
+
+        if (raid != null && raid.isTargeting(target)) {
+            if (target != assessed) {
+                assessed = target;
+                lightsOutOfReach = false;
+                nextCheck = 0L;
+                armedUntil = 0L;
+                corneredUntil = 0L;
+            }
+
+            cuttingLights = raid.isCuttingLights(mob.getUUID()) && !lightsOutOfReach && isLampLit(mob, target);
+            return !defendingHive && raid.isHoldingBack(mob.getUUID());
+        }
+
         var config = CommonMod.getConfig();
 
         if (!config.aliensAvoidArmedTargets && !config.aliensPickOffStragglers) {

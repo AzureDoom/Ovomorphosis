@@ -165,7 +165,11 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
             this.unRide();
         }
         if (this.isInfertile() || this.isDeadOrDying()) {
-            animationDispatcher.clientDeath();
+            if (this.isWrithing()) {
+                animationDispatcher.clientBurningDeath();
+            } else {
+                animationDispatcher.clientDeath();
+            }
         }
     }
 
@@ -351,8 +355,8 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
     public void playAnimation(ClientAnimState next) {
         if (
-            currentClientAnim == next && (next == ClientAnimState.DEATH || next == ClientAnimState.EMERGING
-                || lastAnimationTick == this.tickCount)
+            currentClientAnim == next && (next == ClientAnimState.DEATH || next == ClientAnimState.BURNING_DEATH
+                || next == ClientAnimState.EMERGING || lastAnimationTick == this.tickCount)
         ) {
             return;
         }
@@ -368,12 +372,14 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
             case IDLE -> animationDispatcher.clientIdle();
             case IN_AIR -> animationDispatcher.clientInAir();
             case SWIMMING -> animationDispatcher.clientSwim();
+            case BURNING -> animationDispatcher.clientBurning();
+            case BURNING_DEATH -> animationDispatcher.clientBurningDeath();
         }
     }
 
     public void updateAnimations() {
         if (this.isDeadOrDying() || this.isInfertile()) {
-            playAnimation(ClientAnimState.DEATH);
+            playAnimation(this.isWrithing() ? ClientAnimState.BURNING_DEATH : ClientAnimState.DEATH);
             return;
         }
 
@@ -383,6 +389,11 @@ public class FacehuggerEntity extends AbstractAlienEntity implements AzHitboxHol
 
         if (this.isEmerging()) {
             playAnimation(ClientAnimState.EMERGING);
+            return;
+        }
+
+        if (this.isWrithing() && !this.isClinging()) {
+            playAnimation(ClientAnimState.BURNING);
             return;
         }
 
