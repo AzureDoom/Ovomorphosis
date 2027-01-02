@@ -19,6 +19,7 @@ import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.PackTactics;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ModTags;
 
 /**
@@ -38,6 +39,14 @@ public class RunnerTree {
     public static BehaviorNode<RunnerEntity, AiGoalType> create() {
         var dodge = new DodgeProjectileAction<RunnerEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<RunnerEntity, AiGoalType>(125);
+        var raidMarch = new RaidAction<RunnerEntity>(110, 0.4D);
+        var migrate = new MigrateAction<RunnerEntity>(111, 0.4D);
+        var writhe = new WritheAction<RunnerEntity, AiGoalType>(
+            126,
+            SoundRegistry.XENOMORPH_IDLE,
+            0.85F,
+            x -> x.animationDispatcher.serverStopAttack()
+        );
         var fleeExplosive = new ExplosiveFleeAction<RunnerEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
         var destinationMove = new MoveToDestinationAction<RunnerEntity, AiGoalType>(0.6D, 0.28D, 25);
         var recover = new RecoverAction<RunnerEntity>(90, 0.36D);
@@ -110,6 +119,10 @@ public class RunnerTree {
             if (role == null)
                 role = XenoRole.IDLE;
 
+            if (WritheAction.shouldWrithe(runner, blackboard, cooldowns)) {
+                return BehaviorResult.run(writhe, 126);
+            }
+
             if (cooldowns.ready(CommonBlackboardKeys.DODGE_COOLDOWN) && dodge.hasIncomingProjectile(runner)) {
                 return BehaviorResult.run(dodge, 130);
             }
@@ -166,6 +179,22 @@ public class RunnerTree {
             if (currentTarget == null && swim.needsShore(runner)) {
                 blackboard.remove(CommonBlackboardKeys.DESTINATION);
                 return BehaviorResult.run(swim, 200);
+            }
+
+            if (
+                goalType == AiGoalType.MIGRATE && currentTarget == null && runner.isMigrating()
+                    && !runner.isEyeInFluid(FluidTags.WATER) && !runner.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(migrate, 111);
+            }
+
+            if (
+                goalType == AiGoalType.RAID && currentTarget == null && runner.getRaid() != null
+                    && !runner.isEyeInFluid(FluidTags.WATER) && !runner.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(raidMarch, 110);
             }
 
             if (goalType == AiGoalType.SEEK_DARKNESS && currentTarget == null) {

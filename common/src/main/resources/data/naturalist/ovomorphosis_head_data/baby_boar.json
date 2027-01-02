@@ -1,0 +1,14 @@
+{
+  "entity": "naturalist:boar",
+  "baby": true,
+  "size": [7, 6, 6],
+  "position": [-3.5, 4, -6],
+  "pivot": [0, 6.799, -2.134],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 5,
+    "snout_depth": 1,
+    "anchor": 3.75
+  }
+}

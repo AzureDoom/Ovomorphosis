@@ -67,6 +67,33 @@ public class XenomorphAnimationDispatcher {
         )
         .build();
 
+    private final AzCommand burningCommand = AzCommand.compose(
+        stopAttackCommand,
+        AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.BASE_CONTROLLER,
+                sequence -> sequence.queue(
+                    "burning",
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(8.0F)
+                )
+            )
+            .build()
+    );
+
+    private final AzCommand burningDeathCommand = AzCommand.compose(
+        stopAttackCommand,
+        AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.BASE_CONTROLLER,
+                sequence -> sequence.queue(
+                    "burning_death",
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.HOLD_ON_LAST_FRAME)
+                        .withTransitionLength(3.0F)
+                )
+            )
+            .build()
+    );
+
     private final AzCommand alertCommand = AzCommand.compose(
         fadeInAttackCommand,
         AzCommand.create(
@@ -196,6 +223,14 @@ public class XenomorphAnimationDispatcher {
 
     public void clientHide() {
         hideCommand.sendForEntity(xenomorph);
+    }
+
+    public void clientBurning() {
+        burningCommand.sendForEntity(xenomorph);
+    }
+
+    public void clientBurningDeath() {
+        burningDeathCommand.sendForEntity(xenomorph);
     }
 
     public void serverAlert() {

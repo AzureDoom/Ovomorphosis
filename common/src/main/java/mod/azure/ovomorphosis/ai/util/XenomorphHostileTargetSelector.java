@@ -193,6 +193,17 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
     }
 
     public static boolean isWorthHunting(AbstractAlienEntity mob, Blackboard blackboard, LivingEntity candidate) {
+        if (mob.isMigrating()) {
+            return isThreatTo(mob, candidate);
+        }
+
+        var raid = mob.getRaid();
+
+        if (raid != null) {
+            return raid.isTargeting(candidate) || raid.isAssault() && candidate instanceof Player
+                || isThreatTo(mob, candidate);
+        }
+
         return candidate instanceof Player || isThreatTo(mob, candidate) || isNearbyPrey(mob, candidate)
             || !isFoundingNest(mob, blackboard);
     }

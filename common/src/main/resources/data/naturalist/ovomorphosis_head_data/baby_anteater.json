@@ -1,0 +1,12 @@
+{
+  "entity": "naturalist:anteater",
+  "baby": true,
+  "size": [2, 2, 8],
+  "position": [-1, 5, -13],
+  "pivot": [0, 6, -5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 1.25
+  }
+}

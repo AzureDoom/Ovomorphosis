@@ -69,11 +69,27 @@
       "required": false
     },
     {
+      "id": "naturalist:alligator",
+      "required": false
+    },
+    {
+      "id": "naturalist:anteater",
+      "required": false
+    },
+    {
       "id": "naturalist:bear",
       "required": false
     },
     {
+      "id": "naturalist:black_bear",
+      "required": false
+    },
+    {
       "id": "naturalist:boar",
+      "required": false
+    },
+    {
+      "id": "naturalist:capybara",
       "required": false
     },
     {
@@ -93,11 +109,39 @@
       "required": false
     },
     {
+      "id": "naturalist:kangaroo",
+      "required": false
+    },
+    {
+      "id": "naturalist:komodo_dragon",
+      "required": false
+    },
+    {
       "id": "naturalist:lion",
       "required": false
     },
     {
+      "id": "naturalist:mammoth",
+      "required": false
+    },
+    {
+      "id": "naturalist:moose",
+      "required": false
+    },
+    {
+      "id": "naturalist:ostrich",
+      "required": false
+    },
+    {
+      "id": "naturalist:raccoon",
+      "required": false
+    },
+    {
       "id": "naturalist:rhino",
+      "required": false
+    },
+    {
+      "id": "naturalist:tiger",
       "required": false
     },
     {

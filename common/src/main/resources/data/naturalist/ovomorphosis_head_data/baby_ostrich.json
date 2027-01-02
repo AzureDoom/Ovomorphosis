@@ -1,0 +1,14 @@
+{
+  "entity": "naturalist:ostrich",
+  "baby": true,
+  "size": [2, 8, 2],
+  "position": [-1, 7, -5],
+  "pivot": [0, 8, -3],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 2,
+    "snout_depth": 2,
+    "anchor": 6.5
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:bear",
+  "size": [11, 10, 7],
+  "position": [-5.5, 9, -20],
+  "pivot": [0, 12.25, -13.375],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 7,
+    "snout_depth": 4,
+    "anchor": 6
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:tiger",
+  "size": [10, 8, 7],
+  "position": [-5, 16, -21.5],
+  "pivot": [0, 20.5, -14.375],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 5,
+    "snout_depth": 2,
+    "anchor": 5
+  }
+}

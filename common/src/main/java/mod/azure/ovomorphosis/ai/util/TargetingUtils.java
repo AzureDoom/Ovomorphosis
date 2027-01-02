@@ -106,7 +106,8 @@ public final class TargetingUtils {
      */
     public static Predicate<LivingEntity> baseValid(LivingEntity mob) {
         return attachable(mob).and(
-            e -> e.getInBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState()
+            e -> isUndead(e)
+                || e.getInBlockState() != BlockRegistry.RESIN_WEB_CROSS.get().defaultBlockState()
         );
     }
 
@@ -140,7 +141,12 @@ public final class TargetingUtils {
             e.getPassengers().stream().noneMatch(AbstractAlienEntity.class::isInstance) &&
             !e.hasControllingPassenger() &&
             !e.getType().is(ModTags.TARGET_BLACKLIST) &&
+            !isUndead(e) &&
             !InfectionManager.isInfected(e);
+    }
+
+    public static boolean isUndead(LivingEntity entity) {
+        return entity.getType().is(EntityTypeTags.UNDEAD);
     }
 
     public static Predicate<LivingEntity> notAnnoyingMobs() {

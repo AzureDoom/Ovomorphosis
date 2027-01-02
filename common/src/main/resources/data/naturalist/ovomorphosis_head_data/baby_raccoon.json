@@ -1,0 +1,14 @@
+{
+  "entity": "naturalist:raccoon",
+  "baby": true,
+  "size": [5, 4, 3],
+  "position": [-2.5, 1.75, -5.25],
+  "pivot": [0.667, 3.417, -2.75],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 3,
+    "snout_depth": 1,
+    "anchor": 2.5
+  }
+}

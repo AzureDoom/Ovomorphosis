@@ -1,0 +1,11 @@
+{
+  "entity": "naturalist:capybara",
+  "size": [5, 8, 11],
+  "position": [-2.5, 12, -17],
+  "pivot": [0, 14, -7.5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 5
+  }
+}

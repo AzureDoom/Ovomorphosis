@@ -1,0 +1,14 @@
+{
+  "entity": "naturalist:kangaroo",
+  "baby": true,
+  "size": [3, 7, 3],
+  "position": [-1.5, 9.28, -3.27],
+  "pivot": [0, 10.326, -0.772],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 2,
+    "snout_depth": 3,
+    "anchor": 5
+  }
+}

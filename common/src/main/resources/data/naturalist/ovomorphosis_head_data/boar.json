@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:boar",
+  "size": [8, 5, 10],
+  "position": [-4, 6.904, -16.475],
+  "pivot": [0, 13, -9],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 3.125,
+    "pitch": 45,
+    "tilt_pivot": [0, -3.596, -2.475]
+  }
+}

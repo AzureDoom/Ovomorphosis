@@ -1,0 +1,15 @@
+{
+  "entity": "naturalist:giraffe",
+  "baby": true,
+  "size": [6, 5, 6],
+  "position": [-3, 32, -9],
+  "pivot": [0, 32, -4.5],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 4,
+    "snout_depth": 5,
+    "anchor": 3.125,
+    "follow_pitch": false
+  }
+}

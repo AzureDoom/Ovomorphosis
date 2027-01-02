@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:kangaroo",
+  "size": [5, 14, 6],
+  "position": [-2.5, 19.13, -10.19],
+  "pivot": [0, 22.126, -6.44],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "snout_width": 3,
+    "snout_depth": 4,
+    "anchor": 11
+  }
+}

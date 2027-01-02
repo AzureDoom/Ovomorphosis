@@ -25,6 +25,7 @@ import mod.azure.ovomorphosis.ai.hive.VentCrawl;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.PackTactics;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.ModTags;
 
 /**
@@ -64,6 +65,15 @@ public class XenomorphTree {
     public static BehaviorNode<XenomorphEntity, AiGoalType> create() {
         var dodge = new DodgeProjectileAction<XenomorphEntity, AiGoalType>(130);
         var fleeFire = new FleeFireAction<XenomorphEntity, AiGoalType>(125);
+        var raidMarch = new RaidAction<XenomorphEntity>(110, 0.36D);
+        var migrate = new MigrateAction<XenomorphEntity>(111, 0.36D);
+        var infest = new InfestAction(110, 0.36D);
+        var writhe = new WritheAction<XenomorphEntity, AiGoalType>(
+            126,
+            SoundRegistry.XENOMORPH_IDLE,
+            0.6F,
+            x -> x.animationDispatcher.serverStopAttack()
+        );
         var fleeExplosive = new ExplosiveFleeAction<XenomorphEntity, AiGoalType>(0.46D, 10.0D, 20.0D, 120);
         var destinationMove = new MoveToDestinationAction<XenomorphEntity, AiGoalType>(0.6D, 0.32D, 25);
         var recover = new RecoverAction<XenomorphEntity>(90, 0.36D);
@@ -165,6 +175,10 @@ public class XenomorphTree {
             if (role == null)
                 role = XenoRole.IDLE;
 
+            if (xenomorph.isWrithing()) {
+                return BehaviorResult.run(writhe, 126);
+            }
+
             if (cooldowns.ready(CommonBlackboardKeys.DODGE_COOLDOWN) && dodge.hasIncomingProjectile(xenomorph)) {
                 return BehaviorResult.run(dodge, 130);
             }
@@ -250,6 +264,27 @@ public class XenomorphTree {
             if (currentTarget == null && swim.needsShore(xenomorph)) {
                 blackboard.remove(CommonBlackboardKeys.DESTINATION);
                 return BehaviorResult.run(swim, 200);
+            }
+
+            if (
+                goalType == AiGoalType.MIGRATE && currentTarget == null && xenomorph.isMigrating()
+                    && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(migrate, 111);
+            }
+
+            if (
+                goalType == AiGoalType.RAID && currentTarget == null && xenomorph.getRaid() != null
+                    && !xenomorph.isEyeInFluid(FluidTags.WATER) && !xenomorph.isEyeInFluid(FluidTags.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+
+                if (xenomorph.getRaid().isInfestation()) {
+                    return BehaviorResult.run(infest, 110);
+                }
+
+                return BehaviorResult.run(raidMarch, 110);
             }
 
             if (

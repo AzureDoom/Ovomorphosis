@@ -1,0 +1,13 @@
+{
+  "entity": "naturalist:zebra",
+  "size": [5, 5, 12],
+  "position": [-2.5, 24.941, -22.482],
+  "pivot": [0, 16.75, -8],
+  "vertical_offset": "-size_y / 2",
+  "face_offset": "size_z",
+  "wrap": {
+    "anchor": 3.125,
+    "pitch": 30,
+    "tilt_pivot": [0, 10.691, -8.482]
+  }
+}
