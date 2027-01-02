@@ -38,6 +38,7 @@ import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.roles.XenoRole;
 import mod.azure.ovomorphosis.ai.util.PackTactics;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.EntityCompat;
 import mod.azure.ovomorphosis.util.ModTags;
 
@@ -48,6 +49,14 @@ public class RunnerTree {
             130
         );
         FleeFireAction<RunnerEntity, AiGoalType> fleeFire = new FleeFireAction<RunnerEntity, AiGoalType>(125);
+        RaidAction<RunnerEntity> raidMarch = new RaidAction<RunnerEntity>(110, 0.4D);
+        MigrateAction<RunnerEntity> migrate = new MigrateAction<RunnerEntity>(111, 0.4D);
+        WritheAction<RunnerEntity, AiGoalType> writhe = new WritheAction<RunnerEntity, AiGoalType>(
+            126,
+            () -> SoundRegistry.XENOMORPH_IDLE,
+            0.85F,
+            x -> x.animationDispatcher.serverStopAttack()
+        );
         ExplosiveFleeAction<RunnerEntity, AiGoalType> fleeExplosive = new ExplosiveFleeAction<RunnerEntity, AiGoalType>(
             0.46D,
             10.0D,
@@ -145,6 +154,10 @@ public class RunnerTree {
             if (role == null)
                 role = XenoRole.IDLE;
 
+            if (WritheAction.shouldWrithe(runner, blackboard, cooldowns)) {
+                return BehaviorResult.run(writhe, 126);
+            }
+
             if (cooldowns.ready(CommonBlackboardKeys.DODGE_COOLDOWN) && dodge.hasIncomingProjectile(runner)) {
                 return BehaviorResult.run(dodge, 130);
             }
@@ -201,6 +214,22 @@ public class RunnerTree {
             if (currentTarget == null && swim.needsShore(runner)) {
                 blackboard.remove(CommonBlackboardKeys.DESTINATION);
                 return BehaviorResult.run(swim, 200);
+            }
+
+            if (
+                goalType == AiGoalType.MIGRATE && currentTarget == null && runner.isMigrating()
+                    && !runner.isInsideOfMaterial(Material.WATER) && !runner.isInsideOfMaterial(Material.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(migrate, 111);
+            }
+
+            if (
+                goalType == AiGoalType.RAID && currentTarget == null && runner.getRaid() != null
+                    && !runner.isInsideOfMaterial(Material.WATER) && !runner.isInsideOfMaterial(Material.LAVA)
+            ) {
+                blackboard.remove(CommonBlackboardKeys.DESTINATION);
+                return BehaviorResult.run(raidMarch, 110);
             }
 
             if (goalType == AiGoalType.SEEK_DARKNESS && currentTarget == null) {

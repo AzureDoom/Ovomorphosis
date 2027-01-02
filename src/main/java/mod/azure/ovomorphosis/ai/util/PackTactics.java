@@ -12,6 +12,7 @@ import net.minecraft.world.WorldServer;
 import java.util.List;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.ai.hive.HiveRaid;
 import mod.azure.ovomorphosis.config.OvomorphosisConfig;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.registry.SoundRegistry;
@@ -72,6 +73,21 @@ public final class PackTactics {
     private long nextShadow;
 
     public boolean isHoldingBack(AbstractAlienEntity mob, EntityLivingBase target, boolean defendingHive) {
+        HiveRaid raid = mob.getRaid();
+
+        if (raid != null && raid.isTargeting(target)) {
+            if (target != assessed) {
+                assessed = target;
+                lightsOutOfReach = false;
+                nextCheck = 0L;
+                armedUntil = 0L;
+                corneredUntil = 0L;
+            }
+
+            cuttingLights = raid.isCuttingLights(mob.getUniqueID()) && !lightsOutOfReach && isLampLit(mob, target);
+            return !defendingHive && raid.isHoldingBack(mob.getUniqueID());
+        }
+
         OvomorphosisConfig config = CommonMod.getConfig();
 
         if (!config.aliensAvoidArmedTargets && !config.aliensPickOffStragglers) {

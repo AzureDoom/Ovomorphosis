@@ -19,6 +19,18 @@ public class FacehuggerAnimationDispatcher {
         AzPlayBehaviors.HOLD_ON_LAST_FRAME
     );
 
+    private final AzCommand burningCommand = AzCommand.create(
+        CommonStrings.BASE_CONTROLLER,
+        "burning",
+        AzPlayBehaviors.LOOP
+    );
+
+    private final AzCommand burningDeathCommand = AzCommand.create(
+        CommonStrings.BASE_CONTROLLER,
+        "burning_death",
+        AzPlayBehaviors.HOLD_ON_LAST_FRAME
+    );
+
     private final AzCommand walkCommand = AzCommand.create(
         CommonStrings.BASE_CONTROLLER,
         CommonStrings.WALK_ANIMATION_NAME,
@@ -105,6 +117,14 @@ public class FacehuggerAnimationDispatcher {
 
     public void clientDeath() {
         deathCommand.sendForEntity(facehugger);
+    }
+
+    public void clientBurning() {
+        burningCommand.sendForEntity(facehugger);
+    }
+
+    public void clientBurningDeath() {
+        burningDeathCommand.sendForEntity(facehugger);
     }
 
     public void clientWalk() {

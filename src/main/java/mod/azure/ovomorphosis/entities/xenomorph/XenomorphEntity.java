@@ -183,8 +183,15 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
                 WorldServer serverLevel = (WorldServer) this.world;
                 HiveMemory hiveMemory = brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
 
-                if (hiveMemory == null || this.ticksExisted % 100 == 0 && isHiveGone(serverLevel)) {
+                if (
+                    hiveMemory == null || hiveMemory.isAbandoned()
+                        || this.ticksExisted % 100 == 0 && isHiveGone(serverLevel)
+                ) {
                     ensureHiveAssignment(serverLevel);
+                }
+
+                if (hiveMemory != null && this.isEntityAlive() && !this.isAIDisabled()) {
+                    hiveMemory.raid().update(serverLevel, hiveMemory);
                 }
             }
             tickStruggle();
@@ -284,7 +291,9 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         boolean isPassive = goalType == AiGoalType.WANDER
             || goalType == AiGoalType.NONE
             || goalType == AiGoalType.EXPAND_HIVE
-            || goalType == AiGoalType.KILL_LIGHTS;
+            || goalType == AiGoalType.KILL_LIGHTS
+            || goalType == AiGoalType.RAID
+            || goalType == AiGoalType.MIGRATE;
 
         boolean huntSuppressed = GoalFailureCooldowns.getOrCreate(blackboard)
             .isSuppressed(AiGoalType.HUNT_TARGET, currentTick);
@@ -683,6 +692,15 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         return 120;
     }
 
+    @Override
+    public boolean isWrithing() {
+        return this.isEntityAlive() && this.isBurning() && this.isFireHardened();
+    }
+
+    public void joinHive(HiveMemory hive) {
+        bindToHive(hive);
+    }
+
     public boolean isExecuting() {
         return dataManager.get(IS_EXECUTION);
     }
@@ -729,6 +747,12 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
             case HIDING:
                 animationDispatcher.clientHide();
                 break;
+            case BURNING:
+                animationDispatcher.clientBurning();
+                break;
+            case BURNING_DEATH:
+                animationDispatcher.clientBurningDeath();
+                break;
         }
     }
 
@@ -740,12 +764,19 @@ public class XenomorphEntity extends AbstractAlienEntity implements Growable, Az
         }
 
         if (EntityCompat.isDying(this) || this.getHealth() <= 0) {
-            playAnimation(ClientAnimState.DEATH);
+            boolean diedBurning = currentClientAnim == ClientAnimState.BURNING
+                || currentClientAnim == ClientAnimState.BURNING_DEATH;
+            playAnimation(diedBurning ? ClientAnimState.BURNING_DEATH : ClientAnimState.DEATH);
             return;
         }
 
         if (this.isInWater()) {
             playAnimation(ClientAnimState.SWIMMING);
+            return;
+        }
+
+        if (this.isWrithing() && !this.isClinging()) {
+            playAnimation(ClientAnimState.BURNING);
             return;
         }
 

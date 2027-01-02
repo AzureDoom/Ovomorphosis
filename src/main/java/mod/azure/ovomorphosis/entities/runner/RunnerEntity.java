@@ -270,7 +270,10 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
                 WorldServer serverLevel = (WorldServer) this.world;
                 HiveMemory hiveMemory = brainRuntime.getBlackboard().get(AiKeys.HIVE_MEMORY);
 
-                if (hiveMemory == null || this.ticksExisted % 100 == 0 && isHiveGone(serverLevel)) {
+                if (
+                    hiveMemory == null || hiveMemory.isAbandoned()
+                        || this.ticksExisted % 100 == 0 && isHiveGone(serverLevel)
+                ) {
                     ensureHiveAssignment(serverLevel);
                 }
             }
@@ -497,6 +500,8 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             case SEEK_DARKNESS:
             case INVESTIGATE:
             case AMBUSH_FROM_DARKNESS:
+            case RAID:
+            case MIGRATE:
                 isPassive = true;
                 break;
             default:
@@ -562,12 +567,18 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
             case HIDING:
                 animationDispatcher.clientHide();
                 break;
+            case BURNING:
+                animationDispatcher.clientBurning();
+                break;
+            case BURNING_DEATH:
+                animationDispatcher.clientBurningDeath();
+                break;
         }
     }
 
     public void updateAnimations() {
         if (EntityCompat.isDying(this) || this.getHealth() <= 0) {
-            playAnimation(ClientAnimState.DEATH);
+            playAnimation(this.isWrithing() ? ClientAnimState.BURNING_DEATH : ClientAnimState.DEATH);
             return;
         }
 
@@ -578,6 +589,11 @@ public class RunnerEntity extends AbstractAlienEntity implements Growable, AzHit
 
         if (this.isInWater()) {
             playAnimation(ClientAnimState.SWIMMING);
+            return;
+        }
+
+        if (this.isWrithing() && !this.isClinging()) {
+            playAnimation(ClientAnimState.BURNING);
             return;
         }
 

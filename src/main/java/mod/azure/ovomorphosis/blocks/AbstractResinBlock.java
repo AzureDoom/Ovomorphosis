@@ -6,6 +6,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityAreaEffectCloud;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.MobEffects;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.EnumFacing;
@@ -20,6 +21,7 @@ import net.minecraftforge.common.IPlantable;
 import java.util.Random;
 
 import mod.azure.ovomorphosis.CommonMod;
+import mod.azure.ovomorphosis.ai.hive.HiveGrudges;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.util.ModTags;
@@ -108,6 +110,15 @@ public abstract class AbstractResinBlock extends Block {
                 OvomorphosisSavedData.markHiveDirty(serverWorld);
             });
         }
+    }
+
+    @Override
+    public void onBlockHarvested(World world, BlockPos pos, IBlockState state, EntityPlayer player) {
+        if (world instanceof WorldServer) {
+            HiveGrudges.provoke((WorldServer) world, pos, player, HiveGrudges.RESIN_BROKEN);
+        }
+
+        super.onBlockHarvested(world, pos, state, player);
     }
 
     @Override

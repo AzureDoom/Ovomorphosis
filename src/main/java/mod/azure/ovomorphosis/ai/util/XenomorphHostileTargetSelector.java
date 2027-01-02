@@ -16,6 +16,7 @@ import java.util.List;
 
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.core.AiKeys;
+import mod.azure.ovomorphosis.ai.hive.HiveRaid;
 import mod.azure.ovomorphosis.entities.AbstractAlienEntity;
 import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.util.GriefingRules;
@@ -138,6 +139,17 @@ public final class XenomorphHostileTargetSelector<E extends AbstractAlienEntity>
     }
 
     public static boolean isWorthHunting(AbstractAlienEntity mob, Blackboard blackboard, EntityLivingBase candidate) {
+        if (mob.isMigrating()) {
+            return isThreatTo(mob, candidate);
+        }
+
+        HiveRaid raid = mob.getRaid();
+
+        if (raid != null) {
+            return raid.isTargeting(candidate) || raid.isAssault() && candidate instanceof EntityPlayer
+                || isThreatTo(mob, candidate);
+        }
+
         return candidate instanceof EntityPlayer || isThreatTo(mob, candidate) || isNearbyPrey(mob, candidate)
             || !isFoundingNest(mob, blackboard);
     }

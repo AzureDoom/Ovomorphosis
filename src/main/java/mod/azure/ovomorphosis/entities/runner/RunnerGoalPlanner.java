@@ -42,6 +42,10 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
 
     private static final float EMERGENCY_SCORE_THRESHOLD = 85f;
 
+    private static final float RAID_SCORE = 110f;
+
+    private static final float MIGRATE_SCORE = 150f;
+
     private static final int RETALIATION_WINDOW_TICKS = 60;
 
     private static final float RETALIATION_HUNT_BONUS = 30f;
@@ -319,6 +323,9 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
             }
         }
 
+        float raidScore = hasTarget || lowHealth || mob.getRaid() == null ? 0f : RAID_SCORE;
+        float migrateScore = hasTarget || lowHealth || !mob.isMigrating() ? 0f : MIGRATE_SCORE;
+
         Candidate best = new Candidate(AiGoalType.WANDER, wanderScore);
         for (
             Candidate c : new Candidate[] {
@@ -331,6 +338,8 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
                 new Candidate(AiGoalType.INVESTIGATE, investigateScore),
                 new Candidate(AiGoalType.SEEK_DARKNESS, seekDarknessScore),
                 new Candidate(AiGoalType.AMBUSH_FROM_DARKNESS, ambushFromDarknessScore),
+                new Candidate(AiGoalType.RAID, raidScore),
+                new Candidate(AiGoalType.MIGRATE, migrateScore),
             }
         ) {
             if (c.score() > best.score())
@@ -366,6 +375,18 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
                 urgency = GoalUrgency.NORMAL;
                 interruptible = true;
                 reason = "Destroying light sources";
+                chosenTarget = null;
+                break;
+            case RAID:
+                urgency = GoalUrgency.HIGH;
+                interruptible = true;
+                reason = "Raiding a player with the pack";
+                chosenTarget = null;
+                break;
+            case MIGRATE:
+                urgency = GoalUrgency.HIGH;
+                interruptible = true;
+                reason = "Following the hive to a new nest";
                 chosenTarget = null;
                 break;
             case DEFEND_HIVE:
@@ -431,6 +452,7 @@ public final class RunnerGoalPlanner implements GoalPlanner<RunnerEntity, AiGoal
     private static XenoRole deriveRole(AiGoalType chosen, boolean hasTarget) {
         switch (chosen) {
             case HUNT_TARGET:
+            case RAID:
                 return XenoRole.HUNTER;
             case AMBUSH_TARGET:
             case SEEK_DARKNESS:

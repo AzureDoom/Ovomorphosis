@@ -40,6 +40,8 @@ import javax.annotation.Nullable;
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
+import mod.azure.ovomorphosis.ai.hive.HiveGrudges;
+import mod.azure.ovomorphosis.ai.hive.HiveRaid;
 import mod.azure.ovomorphosis.ai.hive.VentHistory;
 import mod.azure.ovomorphosis.ai.util.HiveAlarm;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
@@ -47,6 +49,8 @@ import mod.azure.ovomorphosis.ai.util.NoiseKind;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.compat.block.ProtectedBlocks;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
+import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
+import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.util.AngleCompat;
 import mod.azure.ovomorphosis.util.BlockCompat;
 import mod.azure.ovomorphosis.util.ClientAnimState;
@@ -94,6 +98,9 @@ public abstract class AbstractAlienEntity extends EntityCreature implements Move
 
     protected static final DataParameter<Float> FIRE_TOLERANCE_NBT =
         EntityDataManager.createKey(AbstractAlienEntity.class, DataSerializers.FLOAT);
+
+    private static final DataParameter<Boolean> DATA_WRITHING =
+        EntityDataManager.createKey(AbstractAlienEntity.class, DataSerializers.BOOLEAN);
 
     private final SurfaceOrientation surfaceOrientation = new SurfaceOrientation();
 
@@ -195,6 +202,7 @@ public abstract class AbstractAlienEntity extends EntityCreature implements Move
         this.dataManager.register(DATA_ATTACH_FACE, EnumFacing.DOWN);
         this.dataManager.register(DATA_CRAWL_FORWARD, new Rotations(0.0F, 0.0F, 1.0F));
         this.dataManager.register(FIRE_TOLERANCE_NBT, 0.0F);
+        this.dataManager.register(DATA_WRITHING, false);
     }
 
     @Override
@@ -299,12 +307,64 @@ public abstract class AbstractAlienEntity extends EntityCreature implements Move
         return null;
     }
 
+    public boolean isMemberOf(HiveMemory hive) {
+        return getHive() == hive;
+    }
+
+    public @Nullable HiveRaid getRaid() {
+        HiveMemory hive = getHive();
+        return hive != null && hive.raid().includes(this.getUniqueID()) ? hive.raid() : null;
+    }
+
+    public boolean isMigrating() {
+        HiveMemory hive = getHive();
+        return hive != null && hive.migration().isMigrant(this, hive, this.world.getTotalWorldTime());
+    }
+
     public List<BlockPos> getKillZones() {
         HiveMemory hive = getHive();
 
         return hive == null || !CommonMod.getConfig().aliensLearnDefences
             ? ImmutableList.of()
             : hive.losses().getKillZones(this.world.getTotalWorldTime());
+    }
+
+    private void reportDeath(DamageSource source) {
+        if (!(this.world instanceof WorldServer)) {
+            return;
+        }
+
+        WorldServer serverLevel = (WorldServer) this.world;
+        HiveMemory hive = getHive();
+        Entity killer = source.getTrueSource();
+
+        if (hive != null) {
+            hive.raid().recordDeath(this.getUniqueID());
+        }
+
+        if (!(killer instanceof EntityLivingBase) || TargetingUtils.isHiveAlly(killer)) {
+            return;
+        }
+
+        if (this instanceof OvomorphEntity) {
+            HiveGrudges.provoke(serverLevel, new BlockPos(this), killer, HiveGrudges.EGG_KILLED);
+        }
+
+        if (hive == null) {
+            return;
+        }
+
+        if (this instanceof XenomorphEntity) {
+            hive.migration().recordCasualty(serverLevel.getTotalWorldTime());
+        }
+
+        boolean atHome = hive.getDomeCenter()
+            .filter(center -> center.distanceSq(new BlockPos(this)) <= HOME_RANGE_SQR)
+            .isPresent();
+
+        if (atHome) {
+            HiveGrudges.provoke(serverLevel, new BlockPos(this), killer, HiveGrudges.ALIEN_KILLED);
+        }
     }
 
     private void rememberDeath(DamageSource source) {
@@ -777,6 +837,7 @@ public abstract class AbstractAlienEntity extends EntityCreature implements Move
     @Override
     public void onDeath(DamageSource source) {
         rememberDeath(source);
+        reportDeath(source);
 
         MobUtils.spawnAcid(source, this);
         super.onDeath(source);
@@ -823,6 +884,14 @@ public abstract class AbstractAlienEntity extends EntityCreature implements Move
 
     public void setFireToleranceNbt(float value) {
         dataManager.set(FIRE_TOLERANCE_NBT, Math.min(value, FleeFireAction.MAX_TOLERANCE));
+    }
+
+    public boolean isWrithing() {
+        return dataManager.get(DATA_WRITHING);
+    }
+
+    public void setWrithing(boolean writhing) {
+        dataManager.set(DATA_WRITHING, writhing);
     }
 
     public boolean isFireHardened() {

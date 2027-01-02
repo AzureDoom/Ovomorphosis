@@ -30,7 +30,7 @@ import mod.azure.ovomorphosis.util.EntityCompat;
 
 public final class PatrolHiveAction<E extends AbstractAlienEntity, G> implements Action<E, G> {
 
-    private static final double HIVE_RANGE_SQR = 96.0D * 96.0D;
+    private static final double HIVE_RANGE_SQR = 192.0D * 192.0D;
 
     private static final double HIVE_REACH = 80.0D;
 

@@ -55,6 +55,49 @@ public class OvomorphosisConfig {
     @Config.RangeInt(min = 8, max = 96)
     public int hiveHostSearchRange = 48;
 
+    @Config.Comment("Full Hives Raid Players")
+    public boolean hiveRaids = true;
+
+    @Config.Comment("Xenomorphs per Raid")
+    @Config.RangeInt(min = 1, max = 16)
+    public int hiveRaidSize = 4;
+
+    @Config.Comment("Hive Raid Range")
+    @Config.RangeInt(min = 32, max = 256)
+    public int hiveRaidRange = 128;
+
+    @Config.Comment("Ticks Between Hive Raids")
+    @Config.RangeInt(min = 1200)
+    public int hiveRaidCooldown = 24000;
+
+    @Config.Comment("Extra Raiders After Failed Raids")
+    @Config.RangeInt(min = 0, max = 8)
+    public int hiveRaidMaxLevel = 4;
+
+    @Config.Comment("Hives Retaliate When Attacked")
+    public boolean hiveRetaliation = true;
+
+    @Config.Comment("Hives Abduct Hosts at Night")
+    public boolean hiveAbductions = true;
+
+    @Config.Comment("Hive Abduction Range")
+    @Config.RangeInt(min = 32, max = 160)
+    public int hiveAbductionRange = 96;
+
+    @Config.Comment("Ticks Between Hive Abductions")
+    @Config.RangeInt(min = 1200)
+    public int hiveAbductionCooldown = 24000;
+
+    @Config.Comment("Ruined Hives Relocate")
+    public boolean hiveMigration = true;
+
+    @Config.Comment("Hives Infest Player Bases")
+    public boolean hiveInfestations = true;
+
+    @Config.Comment("Ticks Between Base Infestations")
+    @Config.RangeInt(min = 6000)
+    public int hiveInfestationCooldown = 72000;
+
     @Config.Comment("Xenomorphs and Runners Open Doors")
     public boolean aliensOpenDoors = true;
 

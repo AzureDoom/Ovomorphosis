@@ -1,4 +1,14 @@
-v1.1.6
+v1.1.7
 
 **Changes**
-- Aliens fight mobs from Scape and Run: Parasites, AliensVsPredator, Ice and Fire, Mowzie's Mobs and Lycanites Mobs, but never infect, grab or eggmorph them by default
+- Full hives now raid players: once a hive reaches its population goal, a pack of four gathers, marches on a nearby player and strikes together, at most once a day (toggle with hiveRaids in the config, along with pack size, range and cooldown)
+- Raids now get tougher each time you beat one: more xenomorphs join, runners flank from behind, and the pack plans its route around places where the hive keeps dying. Losing to a raid or a few quiet days calms the hive down again (limit or turn off with hiveRaidMaxLevel in the config)
+- Hives now hold grudges: breaking resin, destroying eggs or killing aliens in their nest brings a retaliation raid, even from a small hive (toggle with hiveRetaliation in the config)
+- Added night abductions: two xenomorphs sneak in, one smashes the lights and the other carries a nearby villager or animal back to the nest alive, leaving you time to rescue it. Badly hurt players can be taken too (toggle with hiveAbductions in the config)
+- Ruined hives now relocate: a hive that loses most of its nest or its xenomorphs moves away and founds a new nest, remembering who attacked it (toggle with hiveMigration in the config)
+- Added base infestations: on rare occasions a lone xenomorph vents into a dark corner of your base and starts a small nest, so listen for rattling vents and watch for missing animals (toggle with hiveInfestations in the config)
+- Added burning animations for xenomorphs, runners and facehuggers: they now collapse, writhe and growl while on fire, and have their own burning death
+
+**Fixes**
+- Fixed xenomorphs standing still and looking unresponsive while on fire
+- Fixed burning runners and facehuggers jittering in place when there was no fire nearby to run from

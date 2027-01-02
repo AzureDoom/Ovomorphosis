@@ -21,6 +21,8 @@ public enum AiGoalType implements Goal {
     HUNT_TARGET,
     AMBUSH_TARGET,
     CAPTURE_HOST,
+    RAID,
+    MIGRATE,
     EXPAND_HIVE,
     KILL_LIGHTS,
     DEFEND_HIVE,

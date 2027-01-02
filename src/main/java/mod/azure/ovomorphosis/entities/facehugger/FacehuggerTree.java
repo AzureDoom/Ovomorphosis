@@ -18,8 +18,10 @@ import mod.azure.ovomorphosis.ai.actions.SwimAction;
 import mod.azure.ovomorphosis.ai.actions.WanderAction;
 import mod.azure.ovomorphosis.ai.actions.facehugger.LeapAndAttachAction;
 import mod.azure.ovomorphosis.ai.actions.facehugger.RetreatAndHideAction;
+import mod.azure.ovomorphosis.ai.actions.xenomorph.WritheAction;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
 import mod.azure.ovomorphosis.util.VecCompat;
 
 public class FacehuggerTree {
@@ -49,6 +51,12 @@ public class FacehuggerTree {
         RetreatAndHideAction<AiGoalType> retreatAndHide = new RetreatAndHideAction<AiGoalType>();
         SwimAction<FacehuggerEntity, AiGoalType> swim = new SwimAction<FacehuggerEntity, AiGoalType>(200);
         FleeFireAction<FacehuggerEntity, AiGoalType> fleeFire = new FleeFireAction<FacehuggerEntity, AiGoalType>(110);
+        WritheAction<FacehuggerEntity, AiGoalType> writhe = new WritheAction<FacehuggerEntity, AiGoalType>(
+            111,
+            () -> SoundRegistry.FACEHUGGER_HURT,
+            1.1F,
+            x -> x.setWindingUp(false)
+        );
 
         return (facehugger, blackboard, cooldowns) -> {
 
@@ -58,6 +66,10 @@ public class FacehuggerTree {
 
             if (facehugger.isAttachedToHost()) {
                 return BehaviorResult.run(leapAndAttach, 30);
+            }
+
+            if (WritheAction.shouldWrithe(facehugger, blackboard, cooldowns)) {
+                return BehaviorResult.run(writhe, 111);
             }
 
             if (FleeFireAction.shouldFleefire(facehugger, blackboard, cooldowns) || facehugger.isBurning()) {

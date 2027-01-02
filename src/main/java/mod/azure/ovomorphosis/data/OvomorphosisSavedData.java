@@ -31,6 +31,8 @@ public final class OvomorphosisSavedData extends WorldSavedData {
 
     private static final double HIVE_JOIN_RADIUS = 256.0D;
 
+    private static final int MAX_MOVES = 16;
+
     private static final double HIVE_JOIN_RADIUS_SQR = HIVE_JOIN_RADIUS * HIVE_JOIN_RADIUS;
 
     private static final String DATA_NAME = "ovomorphosis_data";
@@ -68,7 +70,10 @@ public final class OvomorphosisSavedData extends WorldSavedData {
             key -> new ArrayList<>()
         );
 
-        HiveMemory nearest = getNearest(origin, dimensionHives);
+        List<HiveMemory> living = new ArrayList<>(dimensionHives);
+        living.removeIf(HiveMemory::isAbandoned);
+
+        HiveMemory nearest = getNearest(origin, living);
 
         if (nearest != null)
             return nearest;
@@ -82,6 +87,20 @@ public final class OvomorphosisSavedData extends WorldSavedData {
         data.markDirty();
 
         return created;
+    }
+
+    public static HiveMemory foundHive(WorldServer level, BlockPos center, boolean outpost) {
+        OvomorphosisSavedData data = get(level);
+        HiveMemory founded = new HiveMemory();
+        founded.claimDomeCenter(center);
+
+        if (outpost) {
+            founded.markOutpost();
+        }
+
+        data.hives.computeIfAbsent(level.provider.getDimension(), key -> new ArrayList<>()).add(founded);
+        data.markDirty();
+        return founded;
     }
 
     public static Optional<HiveMemory> findNearestHive(WorldServer level, BlockPos origin) {
@@ -280,6 +299,19 @@ public final class OvomorphosisSavedData extends WorldSavedData {
     public static @Nullable HiveMemory findHiveById(
         WorldServer level,
         UUID hiveId
+    ) {
+        HiveMemory hive = findRecord(level, hiveId);
+
+        for (int move = 0; move < MAX_MOVES && hive != null && hive.isAbandoned(); move++) {
+            hive = findRecord(level, hive.migration().getSuccessor());
+        }
+
+        return hive;
+    }
+
+    public static @Nullable HiveMemory findRecord(
+        WorldServer level,
+        @Nullable UUID hiveId
     ) {
         OvomorphosisSavedData data = get(level);
 
