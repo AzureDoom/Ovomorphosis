@@ -163,6 +163,10 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
 
     private static final float CAPTURE_COMMITTED_SCORE = 135f;
 
+    private static final float RAID_SCORE = 110f;
+
+    private static final float MIGRATE_SCORE = 150f;
+
     private static final int RECENT_ATTACK_TICKS = 100;
 
     private static final int LAST_SEEN_MEMORY_TICKS = 600;
@@ -563,6 +567,14 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
             ? 0f
             : scoreCapture(mob, memory, cooldowns, hasTarget ? target : null, tick);
 
+        var raidScore = hasTarget || criticalHealth || !mob.getPassengers().isEmpty() || mob.getRaid() == null
+            ? 0f
+            : RAID_SCORE;
+
+        var migrateScore = hasTarget || criticalHealth || !mob.getPassengers().isEmpty() || !mob.isMigrating()
+            ? 0f
+            : MIGRATE_SCORE;
+
         if (captureScore >= CAPTURE_COMMITTED_SCORE) {
             ventScore = 0f;
         }
@@ -634,6 +646,8 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 new Candidate(AiGoalType.LURE_TARGET, lureScore),
                 new Candidate(AiGoalType.VENT_TRAVERSAL, ventScore),
                 new Candidate(AiGoalType.CAPTURE_HOST, captureScore),
+                new Candidate(AiGoalType.RAID, raidScore),
+                new Candidate(AiGoalType.MIGRATE, migrateScore),
             }
         ) {
             if (c.score() > best.score())
@@ -681,6 +695,18 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
                 urgency = GoalUrgency.NORMAL;
                 interruptible = true;
                 reason = "Fetching a host for the hive";
+                chosenTarget = null;
+            }
+            case RAID -> {
+                urgency = GoalUrgency.HIGH;
+                interruptible = true;
+                reason = "Raiding a player with the pack";
+                chosenTarget = null;
+            }
+            case MIGRATE -> {
+                urgency = GoalUrgency.HIGH;
+                interruptible = true;
+                reason = "Following the hive to a new nest";
                 chosenTarget = null;
             }
             case DEFEND_HIVE -> {
@@ -776,7 +802,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
         if (!mob.getPassengers().isEmpty())
             return XenoRole.CARRIER;
         return switch (chosen) {
-            case HUNT_TARGET, CAPTURE_HOST -> XenoRole.HUNTER;
+            case HUNT_TARGET, CAPTURE_HOST, RAID -> XenoRole.HUNTER;
             case AMBUSH_TARGET, SEEK_DARKNESS,
                 AMBUSH_FROM_DARKNESS, LURE_TARGET -> XenoRole.STALKER;
             case VENT_TRAVERSAL -> hasTarget ? XenoRole.HUNTER : XenoRole.STALKER;
@@ -860,6 +886,12 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
             return 0f;
         }
 
+        var raid = mob.getRaid();
+
+        if (raid != null && raid.isAbduction() && raid.getQuarry(mob.getUUID()) == null) {
+            return 0f;
+        }
+
         var use = memory.neededHost(mob.getUUID(), tick);
 
         if (use == null) {
@@ -878,7 +910,7 @@ public final class XenomorphGoalPlanner implements GoalPlanner<XenomorphEntity, 
     }
 
     private static boolean hasCargoToStore(XenomorphEntity mob, HiveMemory memory, int tick) {
-        return memory.isDomeComplete() && !memory.isStorageFull(tick)
+        return memory.isDomeComplete() && !memory.isOutpost() && !memory.isStorageFull(tick)
             && mob.level() instanceof ServerLevel level
             && (!mob.getCargo().isEmpty() || !HiveStorage.hasCache(level, memory));
     }

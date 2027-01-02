@@ -336,7 +336,8 @@ public final class EggmorphTracker {
             }
 
             if (
-                !entry.entity.isAlive() || TargetingUtils.isFacehuggerAttached(entry.entity)
+                !entry.entity.isAlive() || TargetingUtils.isUndead(entry.entity)
+                    || TargetingUtils.isFacehuggerAttached(entry.entity)
                     || InfectionManager.isInfected(entry.entity)
             ) {
                 releasePhysics(entry);

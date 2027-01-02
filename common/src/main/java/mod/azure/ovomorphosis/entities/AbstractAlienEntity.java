@@ -42,11 +42,15 @@ import java.util.UUID;
 import mod.azure.ovomorphosis.CommonMod;
 import mod.azure.ovomorphosis.ai.actions.FleeFireAction;
 import mod.azure.ovomorphosis.ai.crawl.SurfaceNavigator;
+import mod.azure.ovomorphosis.ai.hive.HiveGrudges;
+import mod.azure.ovomorphosis.ai.hive.HiveRaid;
 import mod.azure.ovomorphosis.ai.hive.VentHistory;
 import mod.azure.ovomorphosis.ai.util.HiveAlarm;
 import mod.azure.ovomorphosis.ai.util.HiveMemory;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
 import mod.azure.ovomorphosis.data.OvomorphosisSavedData;
+import mod.azure.ovomorphosis.entities.ovomorph.OvomorphEntity;
+import mod.azure.ovomorphosis.entities.xenomorph.XenomorphEntity;
 import mod.azure.ovomorphosis.services.XenoServices;
 import mod.azure.ovomorphosis.util.ClientAnimState;
 import mod.azure.ovomorphosis.util.MobUtils;
@@ -86,6 +90,9 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     protected static final EntityDataAccessor<Float> FIRE_TOLERANCE_NBT =
         SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.FLOAT);
+
+    private static final EntityDataAccessor<Boolean> DATA_WRITHING =
+        SynchedEntityData.defineId(AbstractAlienEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final SurfaceOrientation surfaceOrientation = new SurfaceOrientation();
 
@@ -150,6 +157,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         builder.define(DATA_CRAWL_FORWARD_Y, 0.0F);
         builder.define(DATA_CRAWL_FORWARD_Z, 1.0F);
         builder.define(FIRE_TOLERANCE_NBT, 0.0F);
+        builder.define(DATA_WRITHING, false);
     }
 
     @Override
@@ -255,12 +263,63 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
         return null;
     }
 
+    public boolean isMemberOf(HiveMemory hive) {
+        return getHive() == hive;
+    }
+
+    public @Nullable HiveRaid getRaid() {
+        var hive = getHive();
+        return hive != null && hive.raid().includes(this.getUUID()) ? hive.raid() : null;
+    }
+
+    public boolean isMigrating() {
+        var hive = getHive();
+        return hive != null && hive.migration().isMigrant(this, hive, this.level().getGameTime());
+    }
+
     public List<BlockPos> getKillZones() {
         var hive = getHive();
 
         return hive == null || !CommonMod.getConfig().aliensLearnDefences
             ? List.of()
             : hive.losses().getKillZones(this.level().getGameTime());
+    }
+
+    private void reportDeath(DamageSource source) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        var hive = getHive();
+        var killer = source.getEntity();
+
+        if (hive != null) {
+            hive.raid().recordDeath(this.getUUID());
+        }
+
+        if (!(killer instanceof LivingEntity) || TargetingUtils.isHiveAlly(killer)) {
+            return;
+        }
+
+        if (this instanceof OvomorphEntity) {
+            HiveGrudges.provoke(serverLevel, this.blockPosition(), killer, HiveGrudges.EGG_KILLED);
+        }
+
+        if (hive == null) {
+            return;
+        }
+
+        if (this instanceof XenomorphEntity) {
+            hive.migration().recordCasualty(serverLevel.getGameTime());
+        }
+
+        var atHome = hive.getDomeCenter()
+            .filter(center -> center.distSqr(this.blockPosition()) <= HOME_RANGE_SQR)
+            .isPresent();
+
+        if (atHome) {
+            HiveGrudges.provoke(serverLevel, this.blockPosition(), killer, HiveGrudges.ALIEN_KILLED);
+        }
     }
 
     private void rememberDeath(DamageSource source) {
@@ -679,6 +738,7 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
     @Override
     public void die(@NotNull DamageSource source) {
         rememberDeath(source);
+        reportDeath(source);
 
         MobUtils.spawnAcid(damageSources(), source, this);
         super.die(source);
@@ -724,6 +784,14 @@ public abstract class AbstractAlienEntity extends PathfinderMob implements Movem
 
     public void setFireToleranceNbt(float value) {
         entityData.set(FIRE_TOLERANCE_NBT, Math.min(value, FleeFireAction.MAX_TOLERANCE));
+    }
+
+    public boolean isWrithing() {
+        return entityData.get(DATA_WRITHING);
+    }
+
+    public void setWrithing(boolean writhing) {
+        entityData.set(DATA_WRITHING, writhing);
     }
 
     public boolean isFireHardened() {

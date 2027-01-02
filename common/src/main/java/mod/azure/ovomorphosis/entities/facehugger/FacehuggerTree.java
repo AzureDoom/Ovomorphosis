@@ -14,8 +14,10 @@ import net.minecraft.world.phys.Vec3;
 import mod.azure.ovomorphosis.ai.actions.*;
 import mod.azure.ovomorphosis.ai.actions.facehugger.LeapAndAttachAction;
 import mod.azure.ovomorphosis.ai.actions.facehugger.RetreatAndHideAction;
+import mod.azure.ovomorphosis.ai.actions.xenomorph.WritheAction;
 import mod.azure.ovomorphosis.ai.goap.AiGoalType;
 import mod.azure.ovomorphosis.ai.util.TargetingUtils;
+import mod.azure.ovomorphosis.registry.SoundRegistry;
 
 public class FacehuggerTree {
 
@@ -50,6 +52,12 @@ public class FacehuggerTree {
         var retreatAndHide = new RetreatAndHideAction<AiGoalType>();
         var swim = new SwimAction<FacehuggerEntity, AiGoalType>(200);
         var fleeFire = new FleeFireAction<FacehuggerEntity, AiGoalType>(110);
+        var writhe = new WritheAction<FacehuggerEntity, AiGoalType>(
+            111,
+            SoundRegistry.FACEHUGGER_HURT,
+            1.1F,
+            x -> x.setWindingUp(false)
+        );
 
         return (facehugger, blackboard, cooldowns) -> {
 
@@ -59,6 +67,10 @@ public class FacehuggerTree {
 
             if (facehugger.isAttachedToHost()) {
                 return BehaviorResult.run(leapAndAttach, 30);
+            }
+
+            if (WritheAction.shouldWrithe(facehugger, blackboard, cooldowns)) {
+                return BehaviorResult.run(writhe, 111);
             }
 
             if (FleeFireAction.shouldFleefire(facehugger, blackboard, cooldowns) || facehugger.isOnFire()) {

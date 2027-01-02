@@ -71,6 +71,33 @@ public class RunnerAnimationDispatcher {
         )
         .build();
 
+    private final AzCommand burningCommand = AzCommand.compose(
+        stopAttackCommand,
+        AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.BASE_CONTROLLER,
+                sequence -> sequence.queue(
+                    "burning",
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.LOOP).withTransitionLength(8.0F)
+                )
+            )
+            .build()
+    );
+
+    private final AzCommand burningDeathCommand = AzCommand.compose(
+        stopAttackCommand,
+        AzCommand.controllerBuilder()
+            .playSequence(
+                CommonStrings.BASE_CONTROLLER,
+                sequence -> sequence.queue(
+                    "burning_death",
+                    properties -> properties.withPlayBehavior(AzPlayBehaviors.HOLD_ON_LAST_FRAME)
+                        .withTransitionLength(3.0F)
+                )
+            )
+            .build()
+    );
+
     private final AzCommand alertCommand = AzCommand.compose(
         fadeInAttackCommand,
         AzCommand.create(
@@ -182,6 +209,14 @@ public class RunnerAnimationDispatcher {
 
     public void clientHide() {
         hideCommand.sendForEntity(runner);
+    }
+
+    public void clientBurning() {
+        burningCommand.sendForEntity(runner);
+    }
+
+    public void clientBurningDeath() {
+        burningDeathCommand.sendForEntity(runner);
     }
 
     public void serverAlert() {

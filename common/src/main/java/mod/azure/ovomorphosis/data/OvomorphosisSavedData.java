@@ -46,6 +46,8 @@ public final class OvomorphosisSavedData extends SavedData {
 
     private static final double HIVE_JOIN_RADIUS = 256.0D;
 
+    private static final int MAX_MOVES = 16;
+
     private static final double HIVE_JOIN_RADIUS_SQR = HIVE_JOIN_RADIUS * HIVE_JOIN_RADIUS;
 
     private OvomorphosisSavedData() {}
@@ -80,7 +82,10 @@ public final class OvomorphosisSavedData extends SavedData {
         var data = get(level);
         var dimensionHives = data.hives.computeIfAbsent(level.dimension(), _ -> new ArrayList<>());
 
-        var nearest = getNearest(origin, dimensionHives);
+        var living = new ArrayList<>(dimensionHives);
+        living.removeIf(HiveMemory::isAbandoned);
+
+        var nearest = getNearest(origin, living);
         if (nearest != null)
             return nearest;
 
@@ -93,6 +98,20 @@ public final class OvomorphosisSavedData extends SavedData {
         data.setDirty();
 
         return created;
+    }
+
+    public static HiveMemory foundHive(ServerLevel level, BlockPos center, boolean outpost) {
+        var data = get(level);
+        var founded = new HiveMemory();
+        founded.claimDomeCenter(center);
+
+        if (outpost) {
+            founded.markOutpost();
+        }
+
+        data.hives.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(founded);
+        data.setDirty();
+        return founded;
     }
 
     /**
@@ -151,7 +170,20 @@ public final class OvomorphosisSavedData extends SavedData {
         return false;
     }
 
-    public static @Nullable HiveMemory findHiveById(ServerLevel level, UUID hiveId) {
+    public static @Nullable HiveMemory findHiveById(
+        ServerLevel level,
+        UUID hiveId
+    ) {
+        var hive = findRecord(level, hiveId);
+
+        for (var move = 0; move < MAX_MOVES && hive != null && hive.isAbandoned(); move++) {
+            hive = findRecord(level, hive.migration().getSuccessor());
+        }
+
+        return hive;
+    }
+
+    public static @Nullable HiveMemory findRecord(ServerLevel level, UUID hiveId) {
         var dimensionHives = get(level).hives.get(level.dimension());
         if (dimensionHives == null)
             return null;
